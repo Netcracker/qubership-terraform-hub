@@ -1,0 +1,147 @@
+name: AWS Cost Report
+
+on:
+  # 2nd of each month at 06:00 UTC — full previous calendar month, email always sent
+  # (2nd so the AWS invoice for the previous month is more likely already issued)
+  schedule:
+    - cron: '0 6 2 * *'
+  # Manual run with optional date range and optional email
+  workflow_dispatch:
+    inputs:
+      start_date:
+        description: 'Start date (YYYY-MM-DD). Empty = first day of current month'
+        required: false
+        type: string
+      end_date:
+        description: 'End date (YYYY-MM-DD, inclusive). Empty = today'
+        required: false
+        type: string
+      trend_months:
+        description: 'Months of spend trend to include (default 3)'
+        required: false
+        type: string
+        default: '3'
+      include_usage:
+        description: 'Include the optional Usage by type table (extra API calls)'
+        required: false
+        type: boolean
+        default: false
+      include_invoice:
+        description: 'Download AWS invoice PDF for the report month and attach to email'
+        required: false
+        type: boolean
+        default: false
+      send_email:
+        description: 'Send the HTML report by email'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  generate-and-upload:
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install boto3==1.43.95 jinja2==3.1.6 reportlab==5.0.1 openpyxl==3.1.5
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          # aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          # aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          # Cost Explorer API is only available in us-east-1; S3 client uses this region too
+          # unless the bucket is in another region (set AWS_REGION secret if needed)
+          role-to-assume: ${{ vars.AWS_COST_REPORT_OIDC }}
+          aws-region: ${{ secrets.AWS_REGION || 'us-east-1' }}
+
+      - name: Generate report and upload to S3
+        id: report
+        env:
+          START_DATE: ${{ github.event.inputs.start_date }}
+          END_DATE: ${{ github.event.inputs.end_date }}
+          TREND_MONTHS: ${{ github.event.inputs.trend_months || '3' }}
+          INCLUDE_USAGE: ${{ github.event.inputs.include_usage }}
+          INCLUDE_INVOICE: ${{ github.event.inputs.include_invoice }}
+          S3_BUCKET: 'cve-reports-dev'
+          S3_PREFIX: 'aws-cost-reports'
+          RUN_ID: ${{ github.run_id }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ -z "$S3_BUCKET" ]; then
+            echo "::error::Secret S3_BUCKET is not set"
+            exit 1
+          fi
+          EXTRA=()
+          if [ "$EVENT_NAME" = "schedule" ]; then
+            EXTRA+=(--previous-month)
+            # Monthly run: try to attach AWS invoice PDF (warning only if missing)
+            EXTRA+=(--fetch-invoice)
+          fi
+          if [ "$INCLUDE_USAGE" = "true" ]; then
+            EXTRA+=(--include-usage)
+          fi
+          if [ "$INCLUDE_INVOICE" = "true" ]; then
+            EXTRA+=(--fetch-invoice)
+          fi
+          python aws-cost-reports/generate_aws_cost_report.py \
+            --start-date "${START_DATE:-}" \
+            --end-date "${END_DATE:-}" \
+            --trend-months "${TREND_MONTHS:-3}" \
+            --s3-bucket "$S3_BUCKET" \
+            --s3-prefix "$S3_PREFIX" \
+            --run-id "$RUN_ID" \
+            --local-dir ./out \
+            "${EXTRA[@]}"
+
+      - name: Prepare email attachments
+        id: attach
+        if: ${{ github.event_name == 'schedule' || github.event.inputs.send_email == 'true' }}
+        run: |
+          files=(out/report.html out/costs.xlsx)
+          if [ -f out/report.pdf ]; then
+            files+=(out/report.pdf)
+          else
+            echo "::warning::report.pdf missing — email will go without report PDF"
+          fi
+          # AWS invoice PDFs (email only; not uploaded to S3)
+          if [ -d out/invoices ]; then
+            while IFS= read -r -d '' f; do
+              files+=("$f")
+            done < <(find out/invoices -type f -name '*.pdf' -print0 2>/dev/null)
+          fi
+          IFS=,
+          echo "list=${files[*]}" >> "$GITHUB_OUTPUT"
+          echo "Attachments: ${files[*]}"
+
+      - name: Send email
+        if: ${{ github.event_name == 'schedule' || github.event.inputs.send_email == 'true' }}
+        uses: netcracker/qubership-workflow-hub/actions/email-action@cf536587a99a23b3614aa4db4bdbf13cf36059b6 # v2.8.3
+        with:
+          server-address: smtp.gmail.com
+          server-port: 587
+          username: ${{ vars.EMAIL_FROM }}
+          password: ${{ secrets.EMAIL_PASSWORD }}
+          from: 'AWS Cost Reports <${{ vars.EMAIL_FROM }}>'
+          to: ${{ secrets.EMAIL_RECIPIENT_AWS_COST_REPORT }}
+          subject: AWS Cost Report — ${{ steps.report.outputs.period_label }}
+          html-body: file://out/email-body.html
+          # HTML + CSV + PDF (if generated)
+          attachments: ${{ steps.attach.outputs.list }}

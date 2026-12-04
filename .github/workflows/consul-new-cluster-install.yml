@@ -10,54 +10,18 @@ on:
 
 jobs:
   Install-Consul:
-    environment: "${{github.event.inputs.environment}}"
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      - name: Clone public qubership-consul repo
-        uses: actions/checkout@v4
-        with:
-          repository: Netcracker/qubership-consul
-          path: qubership-consul
-
-      - name: Listing downloaded files
-        run: |
-          pwd
-          ls -R qubership-consul
-
-      - name: Setup kubectl
-        uses: azure/setup-kubectl@v3
-        with:
-          version: 'v1.32.0'
-
-      - name: Setup Helm
-        uses: azure/setup-helm@v3
-
-      - name: Verify tools
-        run: |
-          kubectl version --client
-          helm version
-          aws --version
-
-      - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
-
-      - name: Configure kubeconfig for EKS
-        run: |
-          aws eks update-kubeconfig --region ${{ vars.AWS_REGION || 'us-east-1' }} --name ${{ vars.TF_VAR_EKS_NEW_CLUSTERNAME }}
-
-      - name: Verify cluster access
-        run: kubectl get nodes
-
-      - name: Install Consul
-        run: |
-          cd ./consul
-          echo  "Namespace to install: ${{ vars.TF_VAR_CONSUL_INSTALL_NAMESPACE }}" 
-          helm install --namespace=${{ vars.TF_VAR_CONSUL_INSTALL_NAMESPACE }} --create-namespace -f ./example-config.yaml consul-service ../qubership-consul/charts/helm/consul-service/
+    uses: ./.github/workflows/_install-helm-component.yml
+    permissions:
+      contents: read
+    secrets:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+    with:
+      component_name: Consul
+      environment: "${{ github.event.inputs.environment }}"
+      chart_repo: Netcracker/qubership-consul
+      chart_path: charts/helm/consul-service
+      values_dir: ./consul
+      values_file: example-config.yaml
+      release_name: consul-service
+      namespace: ${{ vars.TF_VAR_CONSUL_INSTALL_NAMESPACE }}
