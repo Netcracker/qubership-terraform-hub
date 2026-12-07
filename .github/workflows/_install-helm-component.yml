@@ -65,6 +65,7 @@ jobs:
         with:
           persist-credentials: false
           repository: ${{ inputs.chart_repo }}
+          path: ${{ inputs.chart_repo }}
 
       - name: Setup kubectl
         uses: azure/setup-kubectl@bda439f5f36b99b262ebdcd3613869bddb064c8e # v5.2.0
@@ -111,4 +112,4 @@ jobs:
           helm install --namespace="$INSTALL_NAMESPACE" --create-namespace \
             -f "./$VALUES_FILE" \
             "$RELEASE_NAME" \
-            "../${CHART_REPO##*/}/$CHART_PATH"
+            "$GITHUB_WORKSPACE/$CHART_REPO/$CHART_PATH"
