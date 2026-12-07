@@ -240,7 +240,9 @@ jobs:
     needs: tf-post-install
     if: inputs.pg-install
     uses: $/.github/workflows/postgres-new-cluster-install.yml
-    secrets: inherit
+    secrets:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
     with:
       environment: ${{ inputs.environment }}
 
@@ -248,7 +250,9 @@ jobs:
     needs: tf-post-install
     if: inputs.consul-install
     uses: $/.github/workflows/consul-new-cluster-install.yml
-    secrets: inherit
+    secrets:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
     with:
       environment: ${{ inputs.environment }}
 
@@ -256,7 +260,9 @@ jobs:
     needs: tf-post-install
     if: inputs.zookeeper-install
     uses: $/.github/workflows/zookeeper-new-cluster-install.yml
-    secrets: inherit
+    secrets:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
     with:
       environment: ${{ inputs.environment }}
 
@@ -264,7 +270,9 @@ jobs:
     needs: [tf-post-install, zookeeper-install]
     if: inputs.kafka-install
     uses: $/.github/workflows/kafka-new-cluster-install.yml
-    secrets: inherit
+    secrets:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
     with:
       environment: ${{ inputs.environment }}
 
@@ -272,7 +280,9 @@ jobs:
     needs: tf-post-install
     if: inputs.rabbitmq-install
     uses: $/.github/workflows/rabbitmq-new-cluster-install.yml
-    secrets: inherit
+    secrets:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
     with:
       environment: ${{ inputs.environment }}
 
@@ -280,6 +290,8 @@ jobs:
     needs: tf-post-install
     if: inputs.cassandra-install
     uses: $/.github/workflows/cassandra-new-cluster-install.yaml
-    secrets: inherit
+    secrets:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
     with:
       environment: ${{ inputs.environment }}
