@@ -27,6 +27,11 @@ jobs:
       id-token: write
     runs-on: ubuntu-latest
     steps:
+      - name: Run parameters
+        uses: $/.github/actions/run-parameters
+        with:
+          values: ${{ toJSON(inputs) }}
+
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,11 +49,6 @@ jobs:
           # aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           role-to-assume: ${{ vars.AWS_EC2_STOP_OIDC }}
           aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
-
-      - name: Run parameters
-        uses: ./.github/actions/run-parameters
-        with:
-          values: ${{ toJSON(inputs) }}
 
       - name: Clusters config
         run: |
