@@ -29,7 +29,7 @@ jobs:
       - name: Show inputs
         env:
           EVENT_NAME: ${{ github.event_name }}
-          S3_DIRECTORY_INPUT: ${{ github.event.inputs.s3_directory }}
+          S3_DIRECTORY_INPUT: ${{ inputs.s3_directory }}
           CLIENT_PAYLOAD_DIRECTORY: ${{ github.event.client_payload.directory }}
         run: |
           echo "EVENT_NAME: ${EVENT_NAME}"
@@ -52,7 +52,7 @@ jobs:
         id: parse_path
         env:
           EVENT_NAME: ${{ github.event_name }}
-          S3_DIRECTORY_INPUT: ${{ github.event.inputs.s3_directory }}
+          S3_DIRECTORY_INPUT: ${{ inputs.s3_directory }}
           CLIENT_PAYLOAD_DIRECTORY: ${{ github.event.client_payload.directory }}
         run: |
           # Parse S3 directory from input
