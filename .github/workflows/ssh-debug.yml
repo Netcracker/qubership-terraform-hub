@@ -24,6 +24,8 @@ jobs:
       contents: read
     runs-on: ubuntu-latest
     environment: debug
+    # tmux wait-for never returns on its own; the default 6 h is too long to notice
+    timeout-minutes: 120
 
     steps:
       - name: Run parameters
