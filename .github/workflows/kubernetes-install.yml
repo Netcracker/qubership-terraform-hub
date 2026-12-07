@@ -237,127 +237,49 @@ jobs:
           echo ":wastebasket: Cluster \`$EKS_CLUSTER_NAME\` destroyed" >> "$GITHUB_STEP_SUMMARY"
 
   pg-install:
-    permissions:
-      actions: write
     needs: tf-post-install
-    environment: "${{ inputs.environment }}"
     if: inputs.pg-install
-    runs-on: ubuntu-latest
-    steps:
-      - name: Trigger PG install workflow
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            await github.rest.actions.createWorkflowDispatch({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              workflow_id: 'postgres-new-cluster-install.yml',
-              ref: 'main'
-            })
-            const url = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/workflows/postgres-new-cluster-install.yml`
-            await core.summary.addRaw(`:rocket: Triggered [postgres-new-cluster-install.yml](${url}) on \`main\`\n`).write()
+    uses: $/.github/workflows/postgres-new-cluster-install.yml
+    secrets: inherit
+    with:
+      environment: ${{ inputs.environment }}
 
   consul-install:
-    permissions:
-      actions: write
     needs: tf-post-install
-    environment: "${{ inputs.environment }}"
     if: inputs.consul-install
-    runs-on: ubuntu-latest
-    steps:
-      - name: Trigger Consul install workflow
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            await github.rest.actions.createWorkflowDispatch({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              workflow_id: 'consul-new-cluster-install.yml',
-              ref: 'main'
-            })
-            const url = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/workflows/consul-new-cluster-install.yml`
-            await core.summary.addRaw(`:rocket: Triggered [consul-new-cluster-install.yml](${url}) on \`main\`\n`).write()
+    uses: $/.github/workflows/consul-new-cluster-install.yml
+    secrets: inherit
+    with:
+      environment: ${{ inputs.environment }}
 
   zookeeper-install:
-    permissions:
-      actions: write
     needs: tf-post-install
-    environment: "${{ inputs.environment }}"
     if: inputs.zookeeper-install
-    runs-on: ubuntu-latest
-    steps:
-      - name: Trigger Zookeeper install workflow
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            await github.rest.actions.createWorkflowDispatch({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              workflow_id: 'zookeeper-new-cluster-install.yml',
-              ref: 'main'
-            })
-            const url = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/workflows/zookeeper-new-cluster-install.yml`
-            await core.summary.addRaw(`:rocket: Triggered [zookeeper-new-cluster-install.yml](${url}) on \`main\`\n`).write()
+    uses: $/.github/workflows/zookeeper-new-cluster-install.yml
+    secrets: inherit
+    with:
+      environment: ${{ inputs.environment }}
 
   kafka-install:
-    permissions:
-      actions: write
     needs: [tf-post-install, zookeeper-install]
-    environment: "${{ inputs.environment }}"
     if: inputs.kafka-install
-    runs-on: ubuntu-latest
-    steps:
-      - name: Trigger Kafka install workflow
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            await github.rest.actions.createWorkflowDispatch({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              workflow_id: 'kafka-new-cluster-install.yml',
-              ref: 'main'
-            })
-            const url = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/workflows/kafka-new-cluster-install.yml`
-            await core.summary.addRaw(`:rocket: Triggered [kafka-new-cluster-install.yml](${url}) on \`main\`\n`).write()
+    uses: $/.github/workflows/kafka-new-cluster-install.yml
+    secrets: inherit
+    with:
+      environment: ${{ inputs.environment }}
 
   rabbitmq-install:
-    permissions:
-      actions: write
     needs: tf-post-install
-    environment: "${{ inputs.environment }}"
     if: inputs.rabbitmq-install
-    runs-on: ubuntu-latest
-    steps:
-      - name: Trigger Rabbitmq install workflow
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            await github.rest.actions.createWorkflowDispatch({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              workflow_id: 'rabbitmq-new-cluster-install.yml',
-              ref: 'main'
-            })
-            const url = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/workflows/rabbitmq-new-cluster-install.yml`
-            await core.summary.addRaw(`:rocket: Triggered [rabbitmq-new-cluster-install.yml](${url}) on \`main\`\n`).write()
+    uses: $/.github/workflows/rabbitmq-new-cluster-install.yml
+    secrets: inherit
+    with:
+      environment: ${{ inputs.environment }}
 
   cassandra-install:
-    permissions:
-      actions: write
     needs: tf-post-install
-    environment: "${{ inputs.environment }}"
     if: inputs.cassandra-install
-    runs-on: ubuntu-latest
-    steps:
-      - name: Trigger Cassandra install workflow
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            await github.rest.actions.createWorkflowDispatch({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              workflow_id: 'cassandra-new-cluster-install.yaml',
-              ref: 'main'
-            })
-            const url = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/workflows/cassandra-new-cluster-install.yaml`
-            await core.summary.addRaw(`:rocket: Triggered [cassandra-new-cluster-install.yaml](${url}) on \`main\`\n`).write()
+    uses: $/.github/workflows/cassandra-new-cluster-install.yaml
+    secrets: inherit
+    with:
+      environment: ${{ inputs.environment }}

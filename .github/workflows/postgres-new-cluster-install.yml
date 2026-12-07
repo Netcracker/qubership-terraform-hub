@@ -1,6 +1,13 @@
 name: Install PG-Skipper
 
 on:
+  workflow_call:
+    inputs:
+      environment:
+        description: "Environment Name"
+        required: false
+        type: string
+        default: "dev"
   workflow_dispatch:
     inputs:
       environment:
