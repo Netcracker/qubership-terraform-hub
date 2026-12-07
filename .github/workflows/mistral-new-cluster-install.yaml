@@ -18,7 +18,7 @@ jobs:
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
     with:
       component_name: Mistral
-      environment: "${{ github.event.inputs.environment }}"
+      environment: "${{ inputs.environment }}"
       chart_repo: Netcracker/qubership-mistral-operator
       chart_path: deployments/charts/mistral-operator
       values_dir: ./mistral

@@ -43,15 +43,15 @@ jobs:
   running-inputs:
     permissions:
       contents: read
-    environment: "${{github.event.inputs.environment}}"
+    environment: "${{ inputs.environment }}"
     runs-on: ubuntu-latest
     steps:
       - name: Show inputs
         env:
           ENV_VAR: ${{ vars.ENV_VAR }}
-          DEPLOY_ENVIRONMENT: ${{ github.event.inputs.environment }}
-          TF_PREPARE_INPUT: ${{ github.event.inputs.tf-prepare }}
-          INPUTS_JSON: ${{ toJSON(github.event.inputs) }}
+          DEPLOY_ENVIRONMENT: ${{ inputs.environment }}
+          TF_PREPARE_INPUT: ${{ inputs.tf-prepare }}
+          INPUTS_JSON: ${{ toJSON(inputs) }}
           EKS_CLUSTER_NAME: ${{ vars.TF_VAR_EKS_NEW_CLUSTERNAME }}
         run: |
           echo "Deploying to: $DEPLOY_ENVIRONMENT"
@@ -62,8 +62,8 @@ jobs:
     permissions:
       contents: read
     needs: running-inputs
-    environment: "${{github.event.inputs.environment}}"
-    if: github.event.inputs.tf-prepare == 'true'
+    environment: "${{ inputs.environment }}"
+    if: inputs.tf-prepare
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -114,8 +114,8 @@ jobs:
     permissions:
       contents: read
     needs: [running-inputs, tf-prepare]
-    environment: "${{github.event.inputs.environment}}"
-    if: github.event.inputs.tf-apply == 'true'
+    environment: "${{ inputs.environment }}"
+    if: inputs.tf-apply
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -158,7 +158,7 @@ jobs:
     permissions:
       contents: read
     needs: tf-apply
-    environment: "${{github.event.inputs.environment}}"
+    environment: "${{ inputs.environment }}"
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -200,8 +200,8 @@ jobs:
   tf-destroy:
     permissions:
       contents: read
-    if: github.event.inputs.tf-destroy == 'true'
-    environment: "${{github.event.inputs.environment}}"
+    if: inputs.tf-destroy
+    environment: "${{ inputs.environment }}"
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -238,14 +238,14 @@ jobs:
     permissions:
       actions: write
     needs: tf-post-install
-    environment: "${{github.event.inputs.environment}}"
-    if: github.event.inputs.pg-install == 'true'
+    environment: "${{ inputs.environment }}"
+    if: inputs.pg-install
     runs-on: ubuntu-latest
     steps:
       - name: Show inputs
         env:
-          PG_INSTALL_INPUT: ${{ github.event.inputs.pg-install }}
-          INPUTS_JSON: ${{ toJSON(github.event.inputs) }}
+          PG_INSTALL_INPUT: ${{ inputs.pg-install }}
+          INPUTS_JSON: ${{ toJSON(inputs) }}
         run: |
           echo "tf-prepare: $PG_INSTALL_INPUT"
           echo "JSON: $INPUTS_JSON"
@@ -265,14 +265,14 @@ jobs:
     permissions:
       actions: write
     needs: tf-post-install
-    environment: "${{github.event.inputs.environment}}"
-    if: github.event.inputs.consul-install == 'true'
+    environment: "${{ inputs.environment }}"
+    if: inputs.consul-install
     runs-on: ubuntu-latest
     steps:
       - name: Show inputs
         env:
-          CONSUL_INSTALL_INPUT: ${{ github.event.inputs.consul-install }}
-          INPUTS_JSON: ${{ toJSON(github.event.inputs) }}
+          CONSUL_INSTALL_INPUT: ${{ inputs.consul-install }}
+          INPUTS_JSON: ${{ toJSON(inputs) }}
         run: |
           echo "tf-prepare: $CONSUL_INSTALL_INPUT"
           echo "JSON: $INPUTS_JSON"
@@ -292,14 +292,14 @@ jobs:
     permissions:
       actions: write
     needs: tf-post-install
-    environment: "${{github.event.inputs.environment}}"
-    if: github.event.inputs.zookeeper-install == 'true'
+    environment: "${{ inputs.environment }}"
+    if: inputs.zookeeper-install
     runs-on: ubuntu-latest
     steps:
       - name: Show inputs
         env:
-          ZOOKEEPER_INSTALL_INPUT: ${{ github.event.inputs.zookeeper-install }}
-          INPUTS_JSON: ${{ toJSON(github.event.inputs) }}
+          ZOOKEEPER_INSTALL_INPUT: ${{ inputs.zookeeper-install }}
+          INPUTS_JSON: ${{ toJSON(inputs) }}
         run: |
           echo "tf-prepare: $ZOOKEEPER_INSTALL_INPUT"
           echo "JSON: $INPUTS_JSON"
@@ -319,14 +319,14 @@ jobs:
     permissions:
       actions: write
     needs: [tf-post-install, zookeeper-install]
-    environment: "${{github.event.inputs.environment}}"
-    if: github.event.inputs.kafka-install == 'true'
+    environment: "${{ inputs.environment }}"
+    if: inputs.kafka-install
     runs-on: ubuntu-latest
     steps:
       - name: Show inputs
         env:
-          KAFKA_INSTALL_INPUT: ${{ github.event.inputs.kafka-install }}
-          INPUTS_JSON: ${{ toJSON(github.event.inputs) }}
+          KAFKA_INSTALL_INPUT: ${{ inputs.kafka-install }}
+          INPUTS_JSON: ${{ toJSON(inputs) }}
         run: |
           echo "tf-prepare: $KAFKA_INSTALL_INPUT"
           echo "JSON: $INPUTS_JSON"
@@ -346,14 +346,14 @@ jobs:
     permissions:
       actions: write
     needs: tf-post-install
-    environment: "${{github.event.inputs.environment}}"
-    if: github.event.inputs.rabbitmq-install == 'true'
+    environment: "${{ inputs.environment }}"
+    if: inputs.rabbitmq-install
     runs-on: ubuntu-latest
     steps:
       - name: Show inputs
         env:
-          RABBITMQ_INSTALL_INPUT: ${{ github.event.inputs.rabbitmq-install }}
-          INPUTS_JSON: ${{ toJSON(github.event.inputs) }}
+          RABBITMQ_INSTALL_INPUT: ${{ inputs.rabbitmq-install }}
+          INPUTS_JSON: ${{ toJSON(inputs) }}
         run: |
           echo "tf-prepare: $RABBITMQ_INSTALL_INPUT"
           echo "JSON: $INPUTS_JSON"
@@ -373,14 +373,14 @@ jobs:
     permissions:
       actions: write
     needs: tf-post-install
-    environment: "${{github.event.inputs.environment}}"
-    if: github.event.inputs.cassandra-install == 'true'
+    environment: "${{ inputs.environment }}"
+    if: inputs.cassandra-install
     runs-on: ubuntu-latest
     steps:
       - name: Show inputs
         env:
-          CASSANDRA_INSTALL_INPUT: ${{ github.event.inputs.cassandra-install }}
-          INPUTS_JSON: ${{ toJSON(github.event.inputs) }}
+          CASSANDRA_INSTALL_INPUT: ${{ inputs.cassandra-install }}
+          INPUTS_JSON: ${{ toJSON(inputs) }}
         run: |
           echo "tf-prepare: $CASSANDRA_INSTALL_INPUT"
           echo "JSON: $INPUTS_JSON"
