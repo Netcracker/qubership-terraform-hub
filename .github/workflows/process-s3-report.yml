@@ -298,14 +298,24 @@ jobs:
           # Check if we have test files
           if [ "${XML_FILES:-0}" -gt 0 ] || [ "${JSON_FILES:-0}" -gt 0 ]; then
             echo "Found test files, generating reports..."
+            pwd
+            echo "Debug contents of allure-results"
+            echo "$SOURCE_DIR"
+            ls -la $SOURCE_DIR/
 
             # Generate multi-file report
             echo "Generating multi-file report..."
             /usr/local/bin/allure generate $SOURCE_DIR/allure-results -o $OUTPUT_DIR/ --clean
 
+            echo "Generated files in $OUTPUT_DIR"
+            ls -la $OUTPUT_DIR/
+
             # Generate single-file report
             echo "Generating single-file report..."
             /usr/local/bin/allure generate $SOURCE_DIR/allure-results -o $SINGLE_FILE_DIR --clean --single-file
+
+            echo "Generated files in $SINGLE_FILE_DIR"
+            ls -la $SINGLE_FILE_DIR/
 
             # Check results
             if [ -f "$OUTPUT_DIR/index.html" ]; then
@@ -319,6 +329,13 @@ jobs:
             echo "❌ No test files found"
             echo "REPORT_GENERATED=false" >> $GITHUB_OUTPUT
           fi
+
+          # Debug: Show generated files
+          echo "Generated files in $OUTPUT_DIR:"
+          find $OUTPUT_DIR -type f | head -20 || echo "No files"
+
+          echo "Generated files in $SINGLE_FILE_DIR:"
+          find $SINGLE_FILE_DIR -type f | head -20 || echo "No files"
 
       - name: Upload Reports to S3
         if: steps.generate.outputs.REPORT_GENERATED == 'true'
