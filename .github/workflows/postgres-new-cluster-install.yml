@@ -21,6 +21,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Run parameters
+        uses: ./.github/actions/run-parameters
+        with:
+          values: ${{ toJSON(inputs) }}
+
       - name: Clone public pgskipper-operator repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -70,8 +75,20 @@ jobs:
           PG_INSTALL_NAMESPACE: ${{ vars.TF_VAR_PG_INSTALL_NAMESPACE }}
         run: |
           cd ./pg_skipper
+          echo "::group::terraform init"
           terraform init
+          echo "::endgroup::"
           echo "Namespace to install PG: $PG_INSTALL_NAMESPACE"
           env
+          echo "::group::terraform plan"
           terraform plan -var "PG_INSTALL_NAMESPACE=$PG_INSTALL_NAMESPACE"
+          echo "::endgroup::"
           terraform apply -var "PG_INSTALL_NAMESPACE=$PG_INSTALL_NAMESPACE" -auto-approve
+
+      - name: Summary
+        if: always()
+        uses: ./.github/actions/k8s-install-summary
+        with:
+          title: PG-Skipper
+          namespaces: ${{ vars.TF_VAR_PG_INSTALL_NAMESPACE }}
+          status: ${{ job.status }}
