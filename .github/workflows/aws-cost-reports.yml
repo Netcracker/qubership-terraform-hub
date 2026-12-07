@@ -39,7 +39,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
   generate-and-upload:
@@ -75,20 +74,16 @@ jobs:
       - name: Generate report and upload to S3
         id: report
         env:
-          START_DATE: ${{ github.event.inputs.start_date }}
-          END_DATE: ${{ github.event.inputs.end_date }}
-          TREND_MONTHS: ${{ github.event.inputs.trend_months || '3' }}
-          INCLUDE_USAGE: ${{ github.event.inputs.include_usage }}
-          INCLUDE_INVOICE: ${{ github.event.inputs.include_invoice }}
+          START_DATE: ${{ inputs.start_date }}
+          END_DATE: ${{ inputs.end_date }}
+          TREND_MONTHS: ${{ inputs.trend_months || '3' }}
+          INCLUDE_USAGE: ${{ inputs.include_usage }}
+          INCLUDE_INVOICE: ${{ inputs.include_invoice }}
           S3_BUCKET: 'cve-reports-dev'
           S3_PREFIX: 'aws-cost-reports'
           RUN_ID: ${{ github.run_id }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
-          if [ -z "$S3_BUCKET" ]; then
-            echo "::error::Secret S3_BUCKET is not set"
-            exit 1
-          fi
           EXTRA=()
           if [ "$EVENT_NAME" = "schedule" ]; then
             EXTRA+=(--previous-month)
@@ -113,7 +108,7 @@ jobs:
 
       - name: Prepare email attachments
         id: attach
-        if: ${{ github.event_name == 'schedule' || github.event.inputs.send_email == 'true' }}
+        if: ${{ github.event_name == 'schedule' || inputs.send_email }}
         run: |
           files=(out/report.html out/costs.xlsx)
           if [ -f out/report.pdf ]; then
@@ -132,7 +127,7 @@ jobs:
           echo "Attachments: ${files[*]}"
 
       - name: Send email
-        if: ${{ github.event_name == 'schedule' || github.event.inputs.send_email == 'true' }}
+        if: ${{ github.event_name == 'schedule' || inputs.send_email }}
         uses: netcracker/qubership-workflow-hub/actions/email-action@cdfcd0a8abd7ba80d7a04a4e9debfb4e24995f1a # v3.0.1
         with:
           server-address: smtp.gmail.com

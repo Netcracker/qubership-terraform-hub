@@ -18,7 +18,7 @@ jobs:
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
     with:
       component_name: Rabbit-MQ
-      environment: "${{ github.event.inputs.environment }}"
+      environment: "${{ inputs.environment }}"
       chart_repo: Netcracker/qubership-rabbitmq
       chart_path: operator/charts/helm/rabbitmq
       values_dir: ./rabbitmq

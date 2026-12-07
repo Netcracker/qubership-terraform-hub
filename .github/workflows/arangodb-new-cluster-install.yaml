@@ -12,7 +12,7 @@ jobs:
   Install-ArangoDB:
     permissions:
       contents: read
-    environment: "${{github.event.inputs.environment}}"
+    environment: "${{ inputs.environment }}"
     runs-on: ubuntu-latest
 
     steps:

@@ -37,8 +37,8 @@ jobs:
         shell: bash
         id: setup
         env:
-          GATEWAY_IP: ${{ github.event.inputs.gateway-ip }}
-          PORT: ${{ github.event.inputs.port }}
+          GATEWAY_IP: ${{ inputs.gateway-ip }}
+          PORT: ${{ inputs.port }}
         run: |
           sudo systemctl enable ssh
           sudo ufw allow from ${GATEWAY_IP} to any port ${PORT}
@@ -57,7 +57,7 @@ jobs:
         shell: bash
         id: keys
         env:
-          SSH_PUBLIC_KEY: ${{ github.event.inputs.public-key }}
+          SSH_PUBLIC_KEY: ${{ inputs.public-key }}
         run: |
           whoami
           id
@@ -71,7 +71,7 @@ jobs:
         shell: bash
         id: how-to-connect
         env:
-          PORT: ${{ github.event.inputs.port }}
+          PORT: ${{ inputs.port }}
         run: echo "from gateway server run ssh -p ${PORT} $(whoami)@localhost"
 
       - name: Open reverse ssh
@@ -79,7 +79,7 @@ jobs:
         id: reverse-ssh
         env:
           GATEWAY_PRIVATE_KEY: ${{ secrets.RUNNER_DEBUG_SSH_PRIVATE_KEY }}
-          GATEWAY_IP: ${{ github.event.inputs.gateway-ip }}
+          GATEWAY_IP: ${{ inputs.gateway-ip }}
           GATEWAY_USER: root
           MAX_LIFE_TIME: 3600
           PORT: 2222

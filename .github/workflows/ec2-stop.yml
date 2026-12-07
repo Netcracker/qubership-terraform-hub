@@ -48,8 +48,8 @@ jobs:
       - name: Debug
         env:
           EVENT_NAME: ${{ github.event_name }}
-          DRY_RUN_INPUT: ${{ github.event.inputs.dry_run }}
-          DELETE_TARGET_GROUPS_INPUT: ${{ github.event.inputs.delete_target_groups }}
+          DRY_RUN_INPUT: ${{ inputs.dry_run }}
+          DELETE_TARGET_GROUPS_INPUT: ${{ inputs.delete_target_groups }}
         run: |
           echo "Triggered by: $EVENT_NAME"
           echo "Dry run: $DRY_RUN_INPUT"
@@ -59,8 +59,8 @@ jobs:
 
       - name: Stop ASGs and delete Load Balancers
         env:
-          DRY_RUN: ${{ github.event.inputs.dry_run || false }}
-          DELETE_TGS: ${{ github.event.inputs.delete_target_groups || false }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+          DELETE_TGS: ${{ inputs.delete_target_groups || false }}
           IS_SCHEDULED: ${{ github.event_name == 'schedule' }}
         run: |
           set -euo pipefail
