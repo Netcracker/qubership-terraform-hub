@@ -20,6 +20,11 @@ on:
         default: false
         type: boolean
 
+# a manual run must not race the scheduled one over the same ASGs and load balancers
+concurrency:
+  group: ec2-stop
+  cancel-in-progress: false
+
 jobs:
   stop-instances:
     permissions:
@@ -82,6 +87,9 @@ jobs:
           fi
 
           echo "Delete Target Groups: $DELETE_TGS"
+
+          # set when a stop or delete fails, so the run does not stay green
+          failed=0
 
           # ------------------------------------------------------------
           # Job summary: one row per ASG / Load Balancer, written on exit
@@ -192,6 +200,7 @@ jobs:
                   else
                     echo "::warning::Failed to stop ASG $ASG"
                     record "$CLUSTER_NAME" ASG "$ASG" ":x: failed to scale to 0"
+                    failed=1
                   fi
                 else
                   echo "  📋 Would scale to 0:"
@@ -215,102 +224,94 @@ jobs:
           echo "Cleaning up Load Balancers..."
           echo "========================================"
 
-          for (( i=0; i<CLUSTER_COUNT; i++ )); do
-            CLUSTER_NAME=$(yq -r ".clusters[$i].name" clusters.yaml)
-            echo ""
-            echo "▶ Cluster: $CLUSTER_NAME"
+          # One lookup and one tag check per load balancer, not one per cluster
+          mapfile -t CLUSTER_NAMES < <(yq -r '.clusters[].name' clusters.yaml)
+          mapfile -t ALL_LB_ARNS < <(aws elbv2 describe-load-balancers \
+            --query "LoadBalancers[].LoadBalancerArn" \
+            --output text 2>/dev/null | tr '\t' '\n' || true)
 
-            mapfile -t ALL_LB_ARNS < <(aws elbv2 describe-load-balancers \
-              --query "LoadBalancers[].LoadBalancerArn" \
-              --output text 2>/dev/null | tr '\t' '\n' || true)
+          if [[ ${#ALL_LB_ARNS[@]} -eq 0 || -z "${ALL_LB_ARNS[0]:-}" ]]; then
+            echo "No load balancers found in region"
+          fi
 
-            if [[ ${#ALL_LB_ARNS[@]} -eq 0 || -z "${ALL_LB_ARNS[0]:-}" ]]; then
-              echo "  No load balancers found in region"
+          for ARN in "${ALL_LB_ARNS[@]}"; do
+            [[ -z "$ARN" ]] && continue
+
+            CLUSTER_NAME=$(aws elbv2 describe-tags \
+              --resource-arns "$ARN" \
+              --query "TagDescriptions[0].Tags[?Key=='elbv2.k8s.aws/cluster'].Value | [0]" \
+              --output text 2>/dev/null || true)
+
+            if [[ -z "$CLUSTER_NAME" ]] ||
+               ! printf '%s\n' "${CLUSTER_NAMES[@]}" | grep -qxF "$CLUSTER_NAME"; then
               continue
             fi
 
-            found=0
+            echo ""
+            echo "▶ Cluster: $CLUSTER_NAME"
 
-            for ARN in "${ALL_LB_ARNS[@]}"; do
-              [[ -z "$ARN" ]] && continue
+            LB_NAME=$(aws elbv2 describe-load-balancers \
+              --load-balancer-arns "$ARN" \
+              --query "LoadBalancers[0].LoadBalancerName" \
+              --output text)
 
-              TAG_VALUE=$(aws elbv2 describe-tags \
-                --resource-arns "$ARN" \
-                --query "TagDescriptions[0].Tags[?Key=='elbv2.k8s.aws/cluster'].Value | [0]" \
-                --output text 2>/dev/null || true)
+            LB_TYPE=$(aws elbv2 describe-load-balancers \
+              --load-balancer-arns "$ARN" \
+              --query "LoadBalancers[0].Type" \
+              --output text)
 
-              if [[ "$TAG_VALUE" != "$CLUSTER_NAME" ]]; then
-                continue
-              fi
+            PROTECTION=$(aws elbv2 describe-load-balancer-attributes \
+              --load-balancer-arn "$ARN" \
+              --query "Attributes[?Key=='deletion_protection.enabled'].Value | [0]" \
+              --output text 2>/dev/null || echo "false")
 
-              found=1
+            echo "  Found $LB_TYPE: $LB_NAME"
+            echo "  ARN: $ARN"
+            echo "  deletion_protection: $PROTECTION"
 
-              LB_NAME=$(aws elbv2 describe-load-balancers \
-                --load-balancer-arns "$ARN" \
-                --query "LoadBalancers[0].LoadBalancerName" \
-                --output text)
+            if [[ "$PROTECTION" == "true" ]]; then
+              echo "  ⚠️  deletion_protection is enabled → SKIPPING"
+              record "$CLUSTER_NAME" "$LB_TYPE LB" "$LB_NAME" "skipped (deletion protection)"
+              continue
+            fi
 
-              LB_TYPE=$(aws elbv2 describe-load-balancers \
-                --load-balancer-arns "$ARN" \
-                --query "LoadBalancers[0].Type" \
-                --output text)
+            if [[ "$CURRENT_MODE" == "real" ]]; then
+              # Optionally delete Target Groups
+              if [[ "$DELETE_TGS" == "true" ]]; then
+                mapfile -t TG_ARNS < <(aws elbv2 describe-target-groups \
+                  --load-balancer-arn "$ARN" \
+                  --query "TargetGroups[].TargetGroupArn" \
+                  --output text 2>/dev/null | tr '\t' '\n' || true)
 
-              PROTECTION=$(aws elbv2 describe-load-balancer-attributes \
-                --load-balancer-arn "$ARN" \
-                --query "Attributes[?Key=='deletion_protection.enabled'].Value | [0]" \
-                --output text 2>/dev/null || echo "false")
-
-              echo "  Found $LB_TYPE: $LB_NAME"
-              echo "  ARN: $ARN"
-              echo "  deletion_protection: $PROTECTION"
-
-              if [[ "$PROTECTION" == "true" ]]; then
-                echo "  ⚠️  deletion_protection is enabled → SKIPPING"
-                record "$CLUSTER_NAME" "$LB_TYPE LB" "$LB_NAME" "skipped (deletion protection)"
-                continue
-              fi
-
-              if [[ "$CURRENT_MODE" == "real" ]]; then
-                # Optionally delete Target Groups
-                if [[ "$DELETE_TGS" == "true" ]]; then
-                  mapfile -t TG_ARNS < <(aws elbv2 describe-target-groups \
-                    --load-balancer-arn "$ARN" \
-                    --query "TargetGroups[].TargetGroupArn" \
-                    --output text 2>/dev/null | tr '\t' '\n' || true)
-
-                  for TG in "${TG_ARNS[@]}"; do
-                    [[ -z "$TG" ]] && continue
-                    echo "    → Deleting Target Group: $TG"
-                    if aws elbv2 delete-target-group --target-group-arn "$TG" 2>/dev/null; then
-                      record "$CLUSTER_NAME" "Target Group" "${TG#*:targetgroup/}" ":white_check_mark: deleted"
-                    else
-                      echo "::warning::Could not delete Target Group $TG (possibly still in use)"
-                      record "$CLUSTER_NAME" "Target Group" "${TG#*:targetgroup/}" ":warning: not deleted (in use?)"
-                    fi
-                  done
-                else
-                  echo "    ℹ️  Skipping Target Groups deletion (delete_target_groups=false)"
-                fi
-
-                echo "    → Deleting Load Balancer..."
-                if aws elbv2 delete-load-balancer --load-balancer-arn "$ARN"; then
-                  echo "    ✅ Successfully deleted $LB_NAME"
-                  record "$CLUSTER_NAME" "$LB_TYPE LB" "$LB_NAME" ":white_check_mark: deleted"
-                else
-                  echo "::warning::Failed to delete Load Balancer $LB_NAME"
-                  record "$CLUSTER_NAME" "$LB_TYPE LB" "$LB_NAME" ":x: failed to delete"
-                fi
+                for TG in "${TG_ARNS[@]}"; do
+                  [[ -z "$TG" ]] && continue
+                  echo "    → Deleting Target Group: $TG"
+                  if aws elbv2 delete-target-group --target-group-arn "$TG" 2>/dev/null; then
+                    record "$CLUSTER_NAME" "Target Group" "${TG#*:targetgroup/}" ":white_check_mark: deleted"
+                  else
+                    echo "::warning::Could not delete Target Group $TG (possibly still in use)"
+                    record "$CLUSTER_NAME" "Target Group" "${TG#*:targetgroup/}" ":warning: not deleted (in use?)"
+                  fi
+                done
               else
-                echo "  📋 Would delete $LB_TYPE: $LB_NAME"
-                record "$CLUSTER_NAME" "$LB_TYPE LB" "$LB_NAME" "would delete$([[ "$DELETE_TGS" == "true" ]] && echo ' (with Target Groups)')"
-                if [[ "$DELETE_TGS" == "true" ]]; then
-                  echo "     (and its Target Groups)"
-                fi
+                echo "    ℹ️  Skipping Target Groups deletion (delete_target_groups=false)"
               fi
-            done
 
-            if [[ $found -eq 0 ]]; then
-              echo "  No LBs found with tag elbv2.k8s.aws/cluster=$CLUSTER_NAME"
+              echo "    → Deleting Load Balancer..."
+              if aws elbv2 delete-load-balancer --load-balancer-arn "$ARN"; then
+                echo "    ✅ Successfully deleted $LB_NAME"
+                record "$CLUSTER_NAME" "$LB_TYPE LB" "$LB_NAME" ":white_check_mark: deleted"
+              else
+                echo "::warning::Failed to delete Load Balancer $LB_NAME"
+                record "$CLUSTER_NAME" "$LB_TYPE LB" "$LB_NAME" ":x: failed to delete"
+                failed=1
+              fi
+            else
+              echo "  📋 Would delete $LB_TYPE: $LB_NAME"
+              record "$CLUSTER_NAME" "$LB_TYPE LB" "$LB_NAME" "would delete$([[ "$DELETE_TGS" == "true" ]] && echo ' (with Target Groups)')"
+              if [[ "$DELETE_TGS" == "true" ]]; then
+                echo "     (and its Target Groups)"
+              fi
             fi
           done
 
@@ -321,6 +322,9 @@ jobs:
           echo "----------------------------------------"
           if [[ "$CURRENT_MODE" == "dry" ]]; then
             echo "🧪 Dry run completed. No changes made."
+          elif [[ "$failed" -ne 0 ]]; then
+            echo "::error::$failed operation(s) failed - see the job summary"
+            exit 1
           else
             echo "✅ All eligible ASGs and Load Balancers processed."
           fi
