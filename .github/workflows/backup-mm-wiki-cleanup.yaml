@@ -13,6 +13,10 @@ on:
 permissions:
   id-token: write # AWS OIDC
 
+concurrency:
+  group: backup-mm-wiki-cleanup
+  cancel-in-progress: false
+
 env:
   S3_BUCKET: ${{ vars.AWS_BACKUP_S3_BUCKET }}
   AWS_REGION: ${{ vars.AWS_REGION }}
@@ -23,6 +27,7 @@ env:
 jobs:
   cleanup:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         shell: bash # explicit shell adds -o pipefail

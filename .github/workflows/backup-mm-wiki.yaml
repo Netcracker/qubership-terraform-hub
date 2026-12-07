@@ -13,6 +13,11 @@ on:
 permissions:
   id-token: write # AWS OIDC
 
+# a manual run must not upload alongside the weekly schedule
+concurrency:
+  group: backup-mm-wiki
+  cancel-in-progress: false
+
 env:
   S3_BUCKET: ${{ vars.AWS_BACKUP_S3_BUCKET }}
   AWS_REGION: ${{ vars.AWS_REGION }}
@@ -25,6 +30,7 @@ env:
 jobs:
   backup:
     runs-on: ubuntu-latest
+    timeout-minutes: 300
     defaults:
       run:
         shell: bash # explicit shell adds -o pipefail
