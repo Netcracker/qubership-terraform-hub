@@ -39,7 +39,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
   generate-and-upload:
@@ -85,10 +84,6 @@ jobs:
           RUN_ID: ${{ github.run_id }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
-          if [ -z "$S3_BUCKET" ]; then
-            echo "::error::Secret S3_BUCKET is not set"
-            exit 1
-          fi
           EXTRA=()
           if [ "$EVENT_NAME" = "schedule" ]; then
             EXTRA+=(--previous-month)
