@@ -47,6 +47,11 @@ on:
       AWS_SECRET_ACCESS_KEY:
         required: true
 
+# two installs of the same release in the same environment would conflict
+concurrency:
+  group: helm-${{ inputs.environment }}-${{ inputs.release_name }}
+  cancel-in-progress: false
+
 jobs:
   install:
     permissions:
@@ -114,7 +119,8 @@ jobs:
         run: |
           cd "$VALUES_DIR"
           echo "Namespace to install: $INSTALL_NAMESPACE"
-          helm install --namespace="$INSTALL_NAMESPACE" --create-namespace \
+          helm upgrade --install --atomic --wait \
+            --namespace="$INSTALL_NAMESPACE" --create-namespace \
             -f "./$VALUES_FILE" \
             "$RELEASE_NAME" \
             "$GITHUB_WORKSPACE/$CHART_REPO/$CHART_PATH"

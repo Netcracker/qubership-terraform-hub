@@ -97,11 +97,7 @@ jobs:
           echo "::group::terraform init"
           terraform init
           echo "::endgroup::"
-          if ! terraform workspace list | grep -q "$EKS_CLUSTER_NAME"; then
-          terraform workspace new "$EKS_CLUSTER_NAME"
-          echo "Create new env for TF state"
-          fi
-          terraform workspace select "$EKS_CLUSTER_NAME"
+          terraform workspace select -or-create "$EKS_CLUSTER_NAME"
           terraform plan -var "EKS_NEW_CLUSTERNAME=$EKS_CLUSTER_NAME" -out=tfplan
           {
             echo "## Terraform plan: \`$EKS_CLUSTER_NAME\`"
@@ -161,11 +157,7 @@ jobs:
         run: |
           cd ./kubernetes-terraform
           terraform init
-          if ! terraform workspace list | grep -q "$EKS_CLUSTER_NAME"; then
-          terraform workspace new "$EKS_CLUSTER_NAME"
-          echo "Create new env for TF state"
-          fi
-          terraform workspace select "$EKS_CLUSTER_NAME"
+          terraform workspace select -or-create "$EKS_CLUSTER_NAME"
           terraform apply -auto-approve tfplan
           echo ":white_check_mark: Terraform plan applied to workspace \`$EKS_CLUSTER_NAME\`" >> "$GITHUB_STEP_SUMMARY"
 
@@ -206,10 +198,7 @@ jobs:
         run: |
           cd ./kubernetes-terraform/post-configuration/
           terraform init
-          if ! terraform workspace list | grep -q "$EKS_CLUSTER_NAME"; then
-          terraform workspace new "$EKS_CLUSTER_NAME"
-          fi
-          terraform workspace select "$EKS_CLUSTER_NAME"
+          terraform workspace select -or-create "$EKS_CLUSTER_NAME"
           terraform apply -var "EKS_NEW_CLUSTERNAME=$EKS_CLUSTER_NAME" -auto-approve
           echo ":white_check_mark: Post-configuration applied to \`$EKS_CLUSTER_NAME\`" >> "$GITHUB_STEP_SUMMARY"
 
@@ -243,11 +232,7 @@ jobs:
         run: |
           cd ./kubernetes-terraform
           terraform init
-          if ! terraform workspace list | grep -q "$EKS_CLUSTER_NAME"; then
-          terraform workspace new "$EKS_CLUSTER_NAME"
-          echo "Create new env for TF state"
-          fi
-          terraform workspace select "$EKS_CLUSTER_NAME"
+          terraform workspace select -or-create "$EKS_CLUSTER_NAME"
           terraform destroy -var "EKS_NEW_CLUSTERNAME=$EKS_CLUSTER_NAME" -auto-approve
           echo ":wastebasket: Cluster \`$EKS_CLUSTER_NAME\` destroyed" >> "$GITHUB_STEP_SUMMARY"
 
