@@ -66,13 +66,6 @@ jobs:
           persist-credentials: false
           repository: ${{ inputs.chart_repo }}
 
-      - name: Listing downloaded files
-        env:
-          CHART_REPO: ${{ inputs.chart_repo }}
-        run: |
-          pwd
-          ls -R "${CHART_REPO##*/}"
-
       - name: Setup kubectl
         uses: azure/setup-kubectl@bda439f5f36b99b262ebdcd3613869bddb064c8e # v5.2.0
         with:
