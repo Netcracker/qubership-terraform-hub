@@ -11,6 +11,11 @@ on:
   repository_dispatch:
     types: [s3-new-result-directory]
 
+# the same result directory must not be processed twice at once
+concurrency:
+  group: s3-report-${{ inputs.s3_directory || github.event.client_payload.directory }}
+  cancel-in-progress: false
+
 env:
   S3_BUCKET: qstp-results
   OUTPUT_DIR: ./allure-report
