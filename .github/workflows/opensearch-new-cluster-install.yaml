@@ -18,7 +18,7 @@ jobs:
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
     with:
       component_name: Opensearch
-      environment: "${{ github.event.inputs.environment }}"
+      environment: "${{ inputs.environment }}"
       chart_repo: Netcracker/qubership-opensearch
       chart_path: operator/charts/helm/opensearch-service
       values_dir: ./opensearch

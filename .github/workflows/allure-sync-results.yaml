@@ -29,22 +29,14 @@ jobs:
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ secrets.AWS_REGION || 'us-east-1' }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
 
       - name: Prepare Result Files
         run: |
           cd /tmp
           git clone https://${GIT_PAT_1}@github.com/Netcracker/qubership-testing-results
-          #echo "✅ Cleaning git files"
-          #rm -rf /tmp/qubership-testing-results/Result/
-          #echo "✅ Re-creating Result directory"
-          #mkdir -p /tmp/qubership-testing-results/Result/
           echo "✅ Sync from S3 to temporary directory"
           aws s3 sync "s3://qstp-results/Result/" "/tmp/qubership-testing-results/Result/" --exclude "*" --include "*.json" --include "*-result.json" --include "*.txt" --quiet
-
-          #echo "✅ Removing files that do not end with -result.json"
-          #cd /tmp/qubership-testing-results
-          #find Result/ -type f ! -name "*-result.json" -delete 1>/dev/null
 
       - name: Push to Git
         run: |

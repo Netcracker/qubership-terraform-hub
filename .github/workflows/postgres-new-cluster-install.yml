@@ -12,7 +12,7 @@ jobs:
   Install-PG-Skipper:
     permissions:
       contents: read
-    environment: "${{github.event.inputs.environment}}"
+    environment: "${{ inputs.environment }}"
     runs-on: ubuntu-latest
 
     steps:
@@ -27,11 +27,6 @@ jobs:
           persist-credentials: false
           repository: Netcracker/pgskipper-operator
           path: pgskipper-operator
-
-      - name: Listing downloaded files
-        run: |
-          pwd
-          ls -R pgskipper-operator
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
@@ -74,7 +69,6 @@ jobs:
         env:
           PG_INSTALL_NAMESPACE: ${{ vars.TF_VAR_PG_INSTALL_NAMESPACE }}
         run: |
-          pwd
           cd ./pg_skipper
           terraform init
           echo "Namespace to install PG: $PG_INSTALL_NAMESPACE"

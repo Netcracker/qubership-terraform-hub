@@ -31,7 +31,7 @@ jobs:
       contents: read
     name: Deploy GitHub Runner
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch' && github.event.inputs.destroy_runner != 'true'
+    if: github.event_name == 'workflow_dispatch' && !inputs.destroy_runner
 
     steps:
       - name: Checkout repository
@@ -44,12 +44,10 @@ jobs:
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ secrets.AWS_REGION || 'us-east-1' }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
-        with:
-          terraform_version: 1.12.2
 
       - name: Generate temporary runner token
         id: generate-token
@@ -74,7 +72,7 @@ jobs:
       - name: Terraform Plan
         env:
           GITHUB_RUNNER_TOKEN: ${{ steps.generate-token.outputs.token }}
-          RUNNER_INSTANCE_TYPE: ${{ github.event.inputs.instance_type }}
+          RUNNER_INSTANCE_TYPE: ${{ inputs.instance_type }}
           GITHUB_ORG: ${{ github.repository_owner }}
           GITHUB_REPO_NAME: ${{ github.event.repository.name }}
         run: |
@@ -131,7 +129,7 @@ jobs:
           RUNNER_INSTANCE_ID: ${{ steps.runner-info.outputs.instance_id }}
           RUNNER_PUBLIC_IP: ${{ steps.runner-info.outputs.public_ip }}
           RUNNER_NAME: ${{ steps.runner-info.outputs.runner_name }}
-          RUNNER_LABELS: ${{ github.event.inputs.runner_labels }}
+          RUNNER_LABELS: ${{ inputs.runner_labels }}
         run: |
           {
             echo "## 🚀 GitHub Runner Deployment Complete"
@@ -149,7 +147,7 @@ jobs:
       contents: read
     name: Destroy GitHub Runner
     runs-on: ubuntu-latest
-    if: github.event.inputs.destroy_runner == 'true'
+    if: inputs.destroy_runner
 
     steps:
       - name: Checkout repository
@@ -162,7 +160,7 @@ jobs:
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ secrets.AWS_REGION || 'us-east-1' }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1

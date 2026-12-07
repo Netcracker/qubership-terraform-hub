@@ -29,7 +29,7 @@ jobs:
       - name: Show inputs
         env:
           EVENT_NAME: ${{ github.event_name }}
-          S3_DIRECTORY_INPUT: ${{ github.event.inputs.s3_directory }}
+          S3_DIRECTORY_INPUT: ${{ inputs.s3_directory }}
           CLIENT_PAYLOAD_DIRECTORY: ${{ github.event.client_payload.directory }}
         run: |
           echo "EVENT_NAME: ${EVENT_NAME}"
@@ -46,13 +46,13 @@ jobs:
         with:
           aws-access-key-id: ${{ secrets.AWS_S3_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_S3_ACCESS_KEY_SECRET }}
-          aws-region: ${{ secrets.AWS_REGION || 'us-east-1' }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
 
       - name: Parse S3 path
         id: parse_path
         env:
           EVENT_NAME: ${{ github.event_name }}
-          S3_DIRECTORY_INPUT: ${{ github.event.inputs.s3_directory }}
+          S3_DIRECTORY_INPUT: ${{ inputs.s3_directory }}
           CLIENT_PAYLOAD_DIRECTORY: ${{ github.event.client_payload.directory }}
         run: |
           # Parse S3 directory from input
@@ -378,17 +378,6 @@ jobs:
           echo "Test upload successful at $(date) for test type: $TEST_TYPE" > upload-test.txt
           aws s3 cp upload-test.txt "s3://$S3_BUCKET/$REPORT_BASE_PATH/upload-test.txt"
 
-      # - name: Create Artifacts
-      #   if: always()
-      #   uses: actions/upload-artifact@v4
-      #   with:
-      #     name: allure-debug-${{ steps.parse_path.outputs.SAFE_ID }}
-      #     path: |
-      #       $SOURCE_DIR/
-      #       $OUTPUT_DIR/
-      #       $SINGLE_FILE_DIR/
-      #     retention-days: 7
-
       - name: Output Results
         env:
           PARSED_S3_DIR: ${{ steps.parse_path.outputs.S3_DIR }}
@@ -429,7 +418,7 @@ jobs:
           else
             echo "❌ REPORTS FAILED"
             echo ""
-            echo "Check the 'Debug Allure Results' step for details."
+            echo "Check the 'Generate Allure Reports' step log for details."
             echo "Common issues:"
             echo "1. XML files not in Allure format"
             echo "2. Missing required XML structure"
