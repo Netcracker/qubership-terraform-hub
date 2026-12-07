@@ -47,6 +47,11 @@ jobs:
       id-token: write
     runs-on: ubuntu-latest
     steps:
+      - name: Run parameters
+        uses: $/.github/actions/run-parameters
+        with:
+          values: ${{ toJSON(inputs) }}
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -127,6 +132,7 @@ jobs:
           echo "Attachments: ${files[*]}"
 
       - name: Send email
+        id: email
         if: ${{ github.event_name == 'schedule' || inputs.send_email }}
         uses: netcracker/qubership-workflow-hub/actions/email-action@cdfcd0a8abd7ba80d7a04a4e9debfb4e24995f1a # v3.0.1
         with:
@@ -140,3 +146,19 @@ jobs:
           html-body: file://out/email-body.html
           # HTML + CSV + PDF (if generated)
           attachments: ${{ steps.attach.outputs.list }}
+
+      - name: Email summary
+        if: ${{ always() && (github.event_name == 'schedule' || inputs.send_email) }}
+        env:
+          OUTCOME: ${{ steps.email.outcome }}
+          ATTACHMENTS: ${{ steps.attach.outputs.list }}
+        run: |
+          case "$OUTCOME" in
+            success) line=":white_check_mark: Email sent" ;;
+            skipped|"") line=":warning: Email not sent: an earlier step failed" ;;
+            *) line=":x: Email failed ($OUTCOME)" ;;
+          esac
+          {
+            echo "$line"
+            [ -z "$ATTACHMENTS" ] || echo "- Attachments: \`${ATTACHMENTS//,/\`, \`}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

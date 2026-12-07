@@ -27,6 +27,11 @@ jobs:
       id-token: write
     runs-on: ubuntu-latest
     steps:
+      - name: Run parameters
+        uses: $/.github/actions/run-parameters
+        with:
+          values: ${{ toJSON(inputs) }}
+
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,17 +50,11 @@ jobs:
           role-to-assume: ${{ vars.AWS_EC2_STOP_OIDC }}
           aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
 
-      - name: Debug
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          DRY_RUN_INPUT: ${{ inputs.dry_run }}
-          DELETE_TARGET_GROUPS_INPUT: ${{ inputs.delete_target_groups }}
+      - name: Clusters config
         run: |
-          echo "Triggered by: $EVENT_NAME"
-          echo "Dry run: $DRY_RUN_INPUT"
-          echo "Delete Target Groups: $DELETE_TARGET_GROUPS_INPUT"
-          echo "Clusters config:"
+          echo "::group::ec2-scheduled/clusters.yaml"
           cat ./ec2-scheduled/clusters.yaml
+          echo "::endgroup::"
 
       - name: Stop ASGs and delete Load Balancers
         env:
@@ -83,6 +82,29 @@ jobs:
           fi
 
           echo "Delete Target Groups: $DELETE_TGS"
+
+          # ------------------------------------------------------------
+          # Job summary: one row per ASG / Load Balancer, written on exit
+          # so a failed run still shows what was already done
+          # ------------------------------------------------------------
+          SUMMARY_ROWS=$(mktemp)
+          record() { echo "| $1 | $2 | \`$3\` | $4 |" >> "$SUMMARY_ROWS"; }
+          write_summary() {
+            {
+              echo "## EC2 stop: $CURRENT_MODE run"
+              echo
+              echo "Delete Target Groups: \`$DELETE_TGS\`"
+              echo
+              if [[ -s "$SUMMARY_ROWS" ]]; then
+                echo "| Cluster | Kind | Name | Result |"
+                echo "|---|---|---|---|"
+                cat "$SUMMARY_ROWS"
+              else
+                echo "Nothing to process."
+              fi
+            } >> "$GITHUB_STEP_SUMMARY"
+          }
+          trap write_summary EXIT
 
           # ------------------------------------------------------------
           # Helpers
@@ -144,7 +166,7 @@ jobs:
               echo "ASG: $ASG"
 
               if [[ -z "$ASG" ]]; then
-                echo "  ⚠️  Empty ASG name, skipping"
+                echo "::warning::Empty ASG name in cluster $CLUSTER_NAME, skipping"
                 continue
               fi
 
@@ -153,6 +175,7 @@ jobs:
                     --query 'AutoScalingGroups[0]' \
                     --output text >/dev/null 2>&1; then
                 echo "  ⚠️  ASG not found, skipping"
+                record "$CLUSTER_NAME" ASG "$ASG" "not found"
                 continue
               fi
 
@@ -165,17 +188,21 @@ jobs:
                        --auto-scaling-group-name "$ASG" \
                        --min-size 0 --max-size 0 --desired-capacity 0; then
                     echo "  ✅ Successfully stopped $ASG"
+                    record "$CLUSTER_NAME" ASG "$ASG" ":white_check_mark: scaled to 0"
                   else
-                    echo "  ❌ Failed to stop $ASG"
+                    echo "::warning::Failed to stop ASG $ASG"
+                    record "$CLUSTER_NAME" ASG "$ASG" ":x: failed to scale to 0"
                   fi
                 else
                   echo "  📋 Would scale to 0:"
                   echo "     aws autoscaling update-auto-scaling-group \\"
                   echo "       --auto-scaling-group-name $ASG \\"
                   echo "       --min-size 0 --max-size 0 --desired-capacity 0"
+                  record "$CLUSTER_NAME" ASG "$ASG" "would scale to 0"
                 fi
               else
                 echo "  ⏭️  Skipped"
+                record "$CLUSTER_NAME" ASG "$ASG" "skipped (autostop=false)"
               fi
             done
           done
@@ -239,6 +266,7 @@ jobs:
 
               if [[ "$PROTECTION" == "true" ]]; then
                 echo "  ⚠️  deletion_protection is enabled → SKIPPING"
+                record "$CLUSTER_NAME" "$LB_TYPE LB" "$LB_NAME" "skipped (deletion protection)"
                 continue
               fi
 
@@ -253,8 +281,12 @@ jobs:
                   for TG in "${TG_ARNS[@]}"; do
                     [[ -z "$TG" ]] && continue
                     echo "    → Deleting Target Group: $TG"
-                    aws elbv2 delete-target-group --target-group-arn "$TG" 2>/dev/null || \
-                      echo "      ⚠️  Could not delete TG (possibly still in use)"
+                    if aws elbv2 delete-target-group --target-group-arn "$TG" 2>/dev/null; then
+                      record "$CLUSTER_NAME" "Target Group" "${TG#*:targetgroup/}" ":white_check_mark: deleted"
+                    else
+                      echo "::warning::Could not delete Target Group $TG (possibly still in use)"
+                      record "$CLUSTER_NAME" "Target Group" "${TG#*:targetgroup/}" ":warning: not deleted (in use?)"
+                    fi
                   done
                 else
                   echo "    ℹ️  Skipping Target Groups deletion (delete_target_groups=false)"
@@ -263,11 +295,14 @@ jobs:
                 echo "    → Deleting Load Balancer..."
                 if aws elbv2 delete-load-balancer --load-balancer-arn "$ARN"; then
                   echo "    ✅ Successfully deleted $LB_NAME"
+                  record "$CLUSTER_NAME" "$LB_TYPE LB" "$LB_NAME" ":white_check_mark: deleted"
                 else
-                  echo "    ❌ Failed to delete $LB_NAME"
+                  echo "::warning::Failed to delete Load Balancer $LB_NAME"
+                  record "$CLUSTER_NAME" "$LB_TYPE LB" "$LB_NAME" ":x: failed to delete"
                 fi
               else
                 echo "  📋 Would delete $LB_TYPE: $LB_NAME"
+                record "$CLUSTER_NAME" "$LB_TYPE LB" "$LB_NAME" "would delete$([[ "$DELETE_TGS" == "true" ]] && echo ' (with Target Groups)')"
                 if [[ "$DELETE_TGS" == "true" ]]; then
                   echo "     (and its Target Groups)"
                 fi

@@ -19,6 +19,9 @@ jobs:
     timeout-minutes: 30
 
     steps:
+      - name: Run parameters
+        uses: $/.github/actions/run-parameters
+
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,6 +51,7 @@ jobs:
           # Exit early if nothing changed
           if [ -z "$(git status --porcelain)" ]; then
             echo "✅ No changes to commit and push"
+            { echo "## Allure results sync"; echo; echo "No changes: the repository already matches S3."; } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
 
@@ -58,12 +62,22 @@ jobs:
           git diff --cached --name-only -z > /tmp/staged_files_null
           file_count=$(git diff --cached --name-only | wc -l)
           echo "ℹ️  Total changed files: $file_count"
+          {
+            echo "## Allure results sync"
+            echo
+            echo "<details><summary>$file_count changed files</summary>"
+            echo
+            echo '```'
+            git diff --cached --name-status | head -n 500
+            [ "$file_count" -le 500 ] || echo "... and $((file_count - 500)) more"
+            echo '```'
+            echo "</details>"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
 
           if [ "$file_count" -le 1000 ]; then
             echo "🚀 Committing all files in one batch..."
             git commit -q -m "Allure Results AutoSync $(date -Iseconds)"
-            git push -q origin
-            echo "✅ All files pushed successfully"
           else
             echo "📦 Splitting into chunks of 1000 files..."
             # Unstage everything (changes remain in working tree)
@@ -118,8 +132,10 @@ jobs:
             if [ "$count" -gt 0 ]; then
               stage_chunk chunk
             fi
-
-            echo "🚀 Pushing all commits..."
-            git push -q origin
-            echo "✅ All $file_count files pushed successfully (in $((chunk_index - 1)) commits)"
           fi
+
+          commits=$(git rev-list --count '@{u}..HEAD')
+          echo "🚀 Pushing $commits commit(s)..."
+          git push -q origin
+          echo "✅ All $file_count files pushed successfully (in $commits commits)"
+          echo ":white_check_mark: Pushed $file_count files in $commits commit(s) to \`Netcracker/qubership-testing-results\`" >> "$GITHUB_STEP_SUMMARY"

@@ -55,6 +55,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Run parameters
+        uses: $/.github/actions/run-parameters
+        with:
+          values: ${{ toJSON(inputs) }}
+
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -113,3 +118,11 @@ jobs:
             -f "./$VALUES_FILE" \
             "$RELEASE_NAME" \
             "$GITHUB_WORKSPACE/$CHART_REPO/$CHART_PATH"
+
+      - name: Summary
+        if: always()
+        uses: $/.github/actions/k8s-install-summary
+        with:
+          title: ${{ inputs.component_name }}
+          namespaces: ${{ inputs.namespace }}
+          status: ${{ job.status }}

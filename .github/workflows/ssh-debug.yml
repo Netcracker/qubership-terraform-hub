@@ -26,6 +26,11 @@ jobs:
     environment: debug
 
     steps:
+      - name: Run parameters
+        uses: $/.github/actions/run-parameters
+        with:
+          values: ${{ toJSON(inputs) }}
+
       - name: Install requirements
         shell: bash
         id: download
@@ -72,7 +77,9 @@ jobs:
         id: how-to-connect
         env:
           PORT: ${{ inputs.port }}
-        run: echo "from gateway server run ssh -p ${PORT} $(whoami)@localhost"
+        run: |
+          echo "from gateway server run ssh -p ${PORT} $(whoami)@localhost" |
+            tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Open reverse ssh
         shell: bash

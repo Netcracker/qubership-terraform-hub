@@ -26,15 +26,10 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      - name: Show inputs
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          S3_DIRECTORY_INPUT: ${{ inputs.s3_directory }}
-          CLIENT_PAYLOAD_DIRECTORY: ${{ github.event.client_payload.directory }}
-        run: |
-          echo "EVENT_NAME: ${EVENT_NAME}"
-          echo "S3_DIRECTORY_INPUT: ${S3_DIRECTORY_INPUT}"
-          echo "CLIENT_PAYLOAD_DIRECTORY: ${CLIENT_PAYLOAD_DIRECTORY}"
+      - name: Run parameters
+        uses: $/.github/actions/run-parameters
+        with:
+          values: ${{ github.event_name == 'repository_dispatch' && toJSON(github.event.client_payload) || toJSON(inputs) }}
 
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -96,8 +91,12 @@ jobs:
           mkdir -p $SOURCE_DIR
 
           # First, check what's in S3
-          echo "Listing S3 contents:"
-          aws s3 ls "s3://$S3_BUCKET/$PARSED_S3_DIR/" --recursive || true
+          echo "::group::S3 contents of $PARSED_S3_DIR"
+          aws s3 ls "s3://$S3_BUCKET/$PARSED_S3_DIR/" --recursive | tee s3-listing.txt || true
+          echo "::endgroup::"
+          if [ ! -s s3-listing.txt ]; then
+            echo "::warning::S3 directory s3://$S3_BUCKET/$PARSED_S3_DIR/ is empty or does not exist"
+          fi
 
           # Download ALL files from the S3 directory (including subdirectories)
           echo "Downloading files..."
@@ -113,8 +112,9 @@ jobs:
           fi
 
           # Check what was downloaded
-          echo "Downloaded files:"
+          echo "::group::Downloaded files"
           find $SOURCE_DIR -type f | sort
+          echo "::endgroup::"
 
           # Count files
           XML_COUNT=$(find $SOURCE_DIR -name "*.xml" | wc -l)
@@ -135,9 +135,10 @@ jobs:
 
           # Check file contents
           if [ $XML_COUNT -gt 0 ]; then
-            echo "Checking first XML file structure:"
             FIRST_XML=$(find $SOURCE_DIR -name "*.xml" | head -1)
+            echo "::group::First XML file structure: $FIRST_XML"
             head -20 "$FIRST_XML"
+            echo "::endgroup::"
           fi
 
       - name: Parse Pass Rate from Generated JSON
@@ -298,44 +299,43 @@ jobs:
           # Check if we have test files
           if [ "${XML_FILES:-0}" -gt 0 ] || [ "${JSON_FILES:-0}" -gt 0 ]; then
             echo "Found test files, generating reports..."
-            pwd
-            echo "Debug contents of allure-results"
-            echo "$SOURCE_DIR"
+            echo "::group::Contents of $SOURCE_DIR"
             ls -la $SOURCE_DIR/
+            echo "::endgroup::"
 
             # Generate multi-file report
             echo "Generating multi-file report..."
             /usr/local/bin/allure generate $SOURCE_DIR/allure-results -o $OUTPUT_DIR/ --clean
 
-            echo "Generated files in $OUTPUT_DIR"
+            echo "::group::Generated files in $OUTPUT_DIR"
             ls -la $OUTPUT_DIR/
+            echo "::endgroup::"
 
             # Generate single-file report
             echo "Generating single-file report..."
             /usr/local/bin/allure generate $SOURCE_DIR/allure-results -o $SINGLE_FILE_DIR --clean --single-file
 
-            echo "Generated files in $SINGLE_FILE_DIR"
+            echo "::group::Generated files in $SINGLE_FILE_DIR"
             ls -la $SINGLE_FILE_DIR/
+            echo "::endgroup::"
 
             # Check results
             if [ -f "$OUTPUT_DIR/index.html" ]; then
               echo "✅ Multi-file report generated"
               echo "REPORT_GENERATED=true" >> $GITHUB_OUTPUT
             else
-              echo "❌ Multi-file report failed"
+              echo "::warning::Allure did not produce $OUTPUT_DIR/index.html"
               echo "REPORT_GENERATED=false" >> $GITHUB_OUTPUT
             fi
           else
-            echo "❌ No test files found"
+            echo "::warning::No XML or JSON test result files were downloaded"
             echo "REPORT_GENERATED=false" >> $GITHUB_OUTPUT
           fi
 
-          # Debug: Show generated files
-          echo "Generated files in $OUTPUT_DIR:"
+          echo "::group::Report files (first 20 of each)"
           find $OUTPUT_DIR -type f | head -20 || echo "No files"
-
-          echo "Generated files in $SINGLE_FILE_DIR:"
           find $SINGLE_FILE_DIR -type f | head -20 || echo "No files"
+          echo "::endgroup::"
 
       - name: Upload Reports to S3
         if: steps.generate.outputs.REPORT_GENERATED == 'true'
@@ -378,7 +378,12 @@ jobs:
           echo "Test upload successful at $(date) for test type: $TEST_TYPE" > upload-test.txt
           aws s3 cp upload-test.txt "s3://$S3_BUCKET/$REPORT_BASE_PATH/upload-test.txt"
 
-      - name: Output Results
+          echo "::group::Uploaded objects in s3://$S3_BUCKET/$REPORT_BASE_PATH/"
+          aws s3 ls "s3://$S3_BUCKET/$REPORT_BASE_PATH/" --recursive --summarize
+          echo "::endgroup::"
+
+      - name: Summary
+        if: always()
         env:
           PARSED_S3_DIR: ${{ steps.parse_path.outputs.S3_DIR }}
           PARSED_TEST_TYPE: ${{ steps.parse_path.outputs.TEST_TYPE }}
@@ -386,43 +391,52 @@ jobs:
           DOWNLOADED_XML_FILES: ${{ steps.download.outputs.XML_FILES }}
           DOWNLOADED_JSON_FILES: ${{ steps.download.outputs.JSON_FILES }}
           REPORT_GENERATED: ${{ steps.generate.outputs.REPORT_GENERATED }}
+          OVERALL_STATUS: ${{ steps.pass_rate.outputs.OVERALL_STATUS }}
+          PASS_RATE: ${{ steps.pass_rate.outputs.PASS_RATE }}
+          TOTAL_TESTS: ${{ steps.pass_rate.outputs.TOTAL_TESTS }}
+          PASSED_TESTS: ${{ steps.pass_rate.outputs.PASSED_TESTS }}
+          FAILED_TESTS: ${{ steps.pass_rate.outputs.FAILED_TESTS }}
+          SKIPPED_TESTS: ${{ steps.pass_rate.outputs.SKIPPED_TESTS }}
+          JOB_STATUS: ${{ job.status }}
         run: |
-          echo ""
-          echo "========================================"
-          echo "RESULTS SUMMARY"
-          echo "========================================"
-          echo ""
-          echo "Source: $PARSED_S3_DIR"
-          echo "Test Type: $PARSED_TEST_TYPE"
-          echo "Timestamp: $PARSED_TIMESTAMP_PATH"
-          echo "Test files: $DOWNLOADED_XML_FILES XML, $DOWNLOADED_JSON_FILES JSON"
-          echo ""
-
           if [ "$REPORT_GENERATED" = "true" ]; then
-            echo "✅ REPORTS GENERATED"
-            echo ""
-
-            if [ -n "$MULTI_URL" ]; then
-              echo "📊 Multi-file report:"
-              echo "   $MULTI_URL"
-            fi
-
-            if [ -n "$SINGLE_URL" ]; then
-              echo ""
-              echo "📥 Single-file report:"
-              echo "   $SINGLE_URL"
-              echo ""
-              echo "Download command:"
-              echo "curl -LO '$SINGLE_URL'"
-            fi
+            result=":white_check_mark: Reports generated"
           else
-            echo "❌ REPORTS FAILED"
-            echo ""
-            echo "Check the 'Generate Allure Reports' step log for details."
-            echo "Common issues:"
-            echo "1. XML files not in Allure format"
-            echo "2. Missing required XML structure"
-            echo "3. Allure compatibility issue"
+            result=":x: Reports not generated (see the 'Generate Allure Reports' step: results not in Allure format, missing XML structure, Allure incompatibility)"
+          fi
+          {
+            echo "## Allure report: ${PARSED_TEST_TYPE:-unknown}"
+            echo
+            echo "$result"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Job status | \`$JOB_STATUS\` |"
+            echo "| Source | \`s3://$S3_BUCKET/${PARSED_S3_DIR:-?}/\` |"
+            echo "| Timestamp | ${PARSED_TIMESTAMP_PATH:-—} |"
+            echo "| Test files | ${DOWNLOADED_XML_FILES:-0} XML, ${DOWNLOADED_JSON_FILES:-0} JSON |"
+            echo "| Overall status | ${OVERALL_STATUS:-—} |"
+            echo "| Pass rate | ${PASS_RATE:-—} |"
+            echo "| Tests | total ${TOTAL_TESTS:-0}, passed ${PASSED_TESTS:-0}, failed ${FAILED_TESTS:-0}, skipped ${SKIPPED_TESTS:-0} |"
+            [ -z "$MULTI_URL" ] || echo "| Multi-file report | $MULTI_URL |"
+            [ -z "$SINGLE_URL" ] || echo "| Single-file report | $SINGLE_URL |"
+            [ -z "$DIRECT_S3_LINK" ] || echo "| S3 location | \`$DIRECT_S3_LINK\` |"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Diagnostics on failure
+        if: failure()
+        env:
+          PARSED_S3_DIR: ${{ steps.parse_path.outputs.S3_DIR }}
+        run: |
+          for dir in "$SOURCE_DIR" "$OUTPUT_DIR" "$SINGLE_FILE_DIR"; do
+            echo "::group::Files in $dir"
+            find "$dir" -type f 2>&1 | sort | head -n 200
+            echo "::endgroup::"
+          done
+          if [ -n "$PARSED_S3_DIR" ]; then
+            echo "::group::S3 contents of $PARSED_S3_DIR"
+            aws s3 ls "s3://$S3_BUCKET/$PARSED_S3_DIR/" --recursive 2>&1 | head -n 200
+            echo "::endgroup::"
           fi
 
       - name: Send email notification

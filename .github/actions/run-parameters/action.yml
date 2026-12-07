@@ -1,0 +1,34 @@
+name: Run parameters
+description: >-
+  Writes the run parameters (workflow inputs, trigger, actor, ref) to the job summary.
+  Use it as the first step of a job, via `uses: $/.github/actions/run-parameters`
+  (no checkout needed), so failed runs show their parameters too.
+
+inputs:
+  values:
+    description: "Parameters as a JSON object, usually toJSON(inputs)"
+    required: false
+    default: "{}"
+
+runs:
+  using: composite
+  steps:
+    - name: Write run parameters to the job summary
+      shell: bash
+      env:
+        VALUES: ${{ inputs.values }}
+        EVENT_NAME: ${{ github.event_name }}
+        ACTOR: ${{ github.triggering_actor }}
+        REF: ${{ github.ref_name }}
+      run: |
+        {
+          echo "## Run parameters"
+          echo
+          echo "| Parameter | Value |"
+          echo "|---|---|"
+          jq -r 'to_entries[] | (.value | if . == "" or . == null then "—" else "`" + (tostring | gsub("[|]"; "&#124;")) + "`" end) as $v | "| \(.key) | \($v) |"' <<< "$VALUES"
+          echo "| trigger | \`$EVENT_NAME\` |"
+          echo "| started by | \`$ACTOR\` |"
+          echo "| ref | \`$REF\` |"
+          echo
+        } >> "$GITHUB_STEP_SUMMARY"

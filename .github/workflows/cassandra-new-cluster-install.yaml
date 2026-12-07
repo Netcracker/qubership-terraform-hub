@@ -16,6 +16,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Run parameters
+        uses: $/.github/actions/run-parameters
+        with:
+          values: ${{ toJSON(inputs) }}
+
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
         with:
@@ -53,3 +58,10 @@ jobs:
           kubectl wait --for=condition=ready pod -l app.kubernetes.io/instance=k8ssandra-operator -n cassandra
           kubectl apply -f ./cassandra-cr.yaml -n cassandra
 
+      - name: Summary
+        if: always()
+        uses: $/.github/actions/k8s-install-summary
+        with:
+          title: Cassandra
+          namespaces: cert-manager cassandra
+          status: ${{ job.status }}

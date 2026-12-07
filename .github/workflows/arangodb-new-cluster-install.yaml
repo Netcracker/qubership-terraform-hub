@@ -16,6 +16,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Run parameters
+        uses: $/.github/actions/run-parameters
+        with:
+          values: ${{ toJSON(inputs) }}
+
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
         with:
@@ -46,3 +51,11 @@ jobs:
          helm repo update
          helm install arangodb-operator arangodb/kube-arangodb --namespace arangodb --set operator.replicaCount=1
          kubectl apply -n arangodb -f ./arangodb-cr.yaml
+
+      - name: Summary
+        if: always()
+        uses: $/.github/actions/k8s-install-summary
+        with:
+          title: ArangoDB
+          namespaces: arangodb
+          status: ${{ job.status }}

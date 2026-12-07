@@ -1,0 +1,54 @@
+name: Kubernetes install summary
+description: >-
+  Writes the result of an install into the job summary: Helm releases and pods of
+  each namespace, plus recent events when the job did not succeed.
+  Run it with `if: always()` after kubeconfig is configured.
+
+inputs:
+  title:
+    description: "What was installed, e.g. Consul"
+    required: true
+  namespaces:
+    description: "Space-separated namespaces to report on"
+    required: true
+  status:
+    description: "Pass job.status"
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Write install result to the job summary
+      shell: bash
+      env:
+        TITLE: ${{ inputs.title }}
+        NAMESPACES: ${{ inputs.namespaces }}
+        STATUS: ${{ inputs.status }}
+      run: |
+        case "$STATUS" in
+          success) icon=":white_check_mark:" ;;
+          cancelled) icon=":no_entry_sign:" ;;
+          *) icon=":x:" ;;
+        esac
+        # kubectl/helm may fail if the job broke before kubeconfig was set up:
+        # their error text is still the most useful thing to show
+        {
+          echo "## $icon $TITLE: $STATUS"
+          echo
+          for ns in $NAMESPACES; do
+            echo "<details$([ "$STATUS" = success ] || echo ' open')><summary>Namespace <code>$ns</code></summary>"
+            echo
+            echo '```'
+            helm list -n "$ns" 2>&1 || true
+            echo
+            kubectl get pods -n "$ns" -o wide 2>&1 || true
+            if [ "$STATUS" != success ]; then
+              echo
+              echo "# last events"
+              kubectl get events -n "$ns" --sort-by=.lastTimestamp 2>&1 | tail -n 30 || true
+            fi
+            echo '```'
+            echo "</details>"
+            echo
+          done
+        } >> "$GITHUB_STEP_SUMMARY"
