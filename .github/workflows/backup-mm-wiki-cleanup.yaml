@@ -39,6 +39,11 @@ jobs:
       run: |
         cutoff=$(date -u -d "$KEEP_DAYS days ago" +%Y-%m-%dT%H:%M:%S)
         [ "$DRY_RUN" = true ] && verb="Would delete" || verb="Deleted"
+        {
+          echo "Keeping backups newer than $KEEP_DAYS days and the $KEEP_LAST newest of each kind"
+          echo "(trigger: \`$GITHUB_EVENT_NAME\` by \`$GITHUB_TRIGGERING_ACTOR\`, dry run: \`${DRY_RUN:-false}\`)"
+          echo
+        } >> "$GITHUB_STEP_SUMMARY"
         for name in mattermost wiki; do
           aws s3api list-objects-v2 --bucket "$S3_BUCKET" --prefix "$name/backup-$name-" \
             --query 'Contents[].[LastModified,Size,Key]' --output text |

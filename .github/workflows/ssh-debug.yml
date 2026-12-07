@@ -26,6 +26,16 @@ jobs:
     environment: debug
 
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run parameters
+        uses: ./.github/actions/run-parameters
+        with:
+          values: ${{ toJSON(inputs) }}
+
       - name: Install requirements
         shell: bash
         id: download
@@ -72,7 +82,9 @@ jobs:
         id: how-to-connect
         env:
           PORT: ${{ inputs.port }}
-        run: echo "from gateway server run ssh -p ${PORT} $(whoami)@localhost"
+        run: |
+          echo "from gateway server run ssh -p ${PORT} $(whoami)@localhost" |
+            tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Open reverse ssh
         shell: bash

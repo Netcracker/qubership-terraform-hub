@@ -116,10 +116,20 @@ jobs:
           echo "| | |"
           echo "|---|---|"
           echo "| Object | \`$dest\` |"
+          echo "| Trigger | \`$GITHUB_EVENT_NAME\` by \`$GITHUB_TRIGGERING_ACTOR\` |"
+          [ "$NAME" != mattermost ] || echo "| Data files included | ${MATTERMOST_FILES:-false} |"
           echo "| Archive size | $(numfmt --to=iec-i --suffix=B "$size") (verified in S3) |"
           echo "| \`$NAME.dump\` size | $(numfmt --to=iec-i --suffix=B "$dump_size") |"
           echo "| Entries in archive | $(wc -l < "$RUNNER_TEMP/contents.txt") |"
           echo "| SHA-256 | \`$(sha256sum "$file" | cut -d' ' -f1)\` |"
         } >> "$GITHUB_STEP_SUMMARY"
+      env:
+        NAME: ${{ matrix.name }}
+        MATTERMOST_FILES: ${{ inputs.mattermost_files }}
+
+    - name: Report failure
+      if: failure()
+      run: |
+        echo "### :x: $NAME backup failed, see the job log" >> "$GITHUB_STEP_SUMMARY"
       env:
         NAME: ${{ matrix.name }}
