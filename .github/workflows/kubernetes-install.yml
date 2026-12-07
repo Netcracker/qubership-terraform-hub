@@ -46,18 +46,22 @@ jobs:
     environment: "${{ inputs.environment }}"
     runs-on: ubuntu-latest
     steps:
-      - name: Show inputs
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run parameters
+        uses: ./.github/actions/run-parameters
+        with:
+          values: ${{ toJSON(inputs) }}
+
+      - name: Target cluster
         env:
-          ENV_VAR: ${{ vars.ENV_VAR }}
-          DEPLOY_ENVIRONMENT: ${{ inputs.environment }}
-          TF_PREPARE_INPUT: ${{ inputs.tf-prepare }}
-          INPUTS_JSON: ${{ toJSON(inputs) }}
           EKS_CLUSTER_NAME: ${{ vars.TF_VAR_EKS_NEW_CLUSTERNAME }}
         run: |
-          echo "Deploying to: $DEPLOY_ENVIRONMENT"
-          echo "tf-prepare: $TF_PREPARE_INPUT"
-          echo "JSON: $INPUTS_JSON"
-          echo "EKS cluster name: $EKS_CLUSTER_NAME"
+          echo "Target EKS cluster: \`$EKS_CLUSTER_NAME\`" | tee -a "$GITHUB_STEP_SUMMARY"
+
   tf-prepare:
     permissions:
       contents: read
@@ -95,13 +99,28 @@ jobs:
           EKS_CLUSTER_NAME: ${{ vars.TF_VAR_EKS_NEW_CLUSTERNAME }}
         run: |
           cd ./kubernetes-terraform
+          echo "::group::terraform init"
           terraform init
+          echo "::endgroup::"
           if ! terraform workspace list | grep -q "$EKS_CLUSTER_NAME"; then
           terraform workspace new "$EKS_CLUSTER_NAME"
           echo "Create new env for TF state"
           fi
           terraform workspace select "$EKS_CLUSTER_NAME"
           terraform plan -var "EKS_NEW_CLUSTERNAME=$EKS_CLUSTER_NAME" -out=tfplan
+          {
+            echo "## Terraform plan: \`$EKS_CLUSTER_NAME\`"
+            echo
+            terraform show -no-color tfplan | grep -E '^(Plan:|No changes)' || true
+            echo
+            echo "<details><summary>Full plan</summary>"
+            echo
+            echo '```'
+            # the job summary is capped at 1 MiB per step
+            terraform show -no-color tfplan | head -c 900000
+            echo '```'
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Terraform plan
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -153,6 +172,7 @@ jobs:
           fi
           terraform workspace select "$EKS_CLUSTER_NAME"
           terraform apply -auto-approve tfplan
+          echo ":white_check_mark: Terraform plan applied to workspace \`$EKS_CLUSTER_NAME\`" >> "$GITHUB_STEP_SUMMARY"
 
   tf-post-install:
     permissions:
@@ -196,6 +216,7 @@ jobs:
           fi
           terraform workspace select "$EKS_CLUSTER_NAME"
           terraform apply -var "EKS_NEW_CLUSTERNAME=$EKS_CLUSTER_NAME" -auto-approve
+          echo ":white_check_mark: Post-configuration applied to \`$EKS_CLUSTER_NAME\`" >> "$GITHUB_STEP_SUMMARY"
 
   tf-destroy:
     permissions:
@@ -233,6 +254,7 @@ jobs:
           fi
           terraform workspace select "$EKS_CLUSTER_NAME"
           terraform destroy -var "EKS_NEW_CLUSTERNAME=$EKS_CLUSTER_NAME" -auto-approve
+          echo ":wastebasket: Cluster \`$EKS_CLUSTER_NAME\` destroyed" >> "$GITHUB_STEP_SUMMARY"
 
   pg-install:
     permissions:
@@ -242,14 +264,6 @@ jobs:
     if: inputs.pg-install
     runs-on: ubuntu-latest
     steps:
-      - name: Show inputs
-        env:
-          PG_INSTALL_INPUT: ${{ inputs.pg-install }}
-          INPUTS_JSON: ${{ toJSON(inputs) }}
-        run: |
-          echo "tf-prepare: $PG_INSTALL_INPUT"
-          echo "JSON: $INPUTS_JSON"
-
       - name: Trigger PG install workflow
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
@@ -260,6 +274,8 @@ jobs:
               workflow_id: 'postgres-new-cluster-install.yml',
               ref: 'main'
             })
+            const url = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/workflows/postgres-new-cluster-install.yml`
+            await core.summary.addRaw(`:rocket: Triggered [postgres-new-cluster-install.yml](${url}) on \`main\`\n`).write()
 
   consul-install:
     permissions:
@@ -269,14 +285,6 @@ jobs:
     if: inputs.consul-install
     runs-on: ubuntu-latest
     steps:
-      - name: Show inputs
-        env:
-          CONSUL_INSTALL_INPUT: ${{ inputs.consul-install }}
-          INPUTS_JSON: ${{ toJSON(inputs) }}
-        run: |
-          echo "tf-prepare: $CONSUL_INSTALL_INPUT"
-          echo "JSON: $INPUTS_JSON"
-
       - name: Trigger Consul install workflow
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
@@ -287,6 +295,8 @@ jobs:
               workflow_id: 'consul-new-cluster-install.yml',
               ref: 'main'
             })
+            const url = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/workflows/consul-new-cluster-install.yml`
+            await core.summary.addRaw(`:rocket: Triggered [consul-new-cluster-install.yml](${url}) on \`main\`\n`).write()
 
   zookeeper-install:
     permissions:
@@ -296,14 +306,6 @@ jobs:
     if: inputs.zookeeper-install
     runs-on: ubuntu-latest
     steps:
-      - name: Show inputs
-        env:
-          ZOOKEEPER_INSTALL_INPUT: ${{ inputs.zookeeper-install }}
-          INPUTS_JSON: ${{ toJSON(inputs) }}
-        run: |
-          echo "tf-prepare: $ZOOKEEPER_INSTALL_INPUT"
-          echo "JSON: $INPUTS_JSON"
-
       - name: Trigger Zookeeper install workflow
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
@@ -314,6 +316,8 @@ jobs:
               workflow_id: 'zookeeper-new-cluster-install.yml',
               ref: 'main'
             })
+            const url = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/workflows/zookeeper-new-cluster-install.yml`
+            await core.summary.addRaw(`:rocket: Triggered [zookeeper-new-cluster-install.yml](${url}) on \`main\`\n`).write()
 
   kafka-install:
     permissions:
@@ -323,14 +327,6 @@ jobs:
     if: inputs.kafka-install
     runs-on: ubuntu-latest
     steps:
-      - name: Show inputs
-        env:
-          KAFKA_INSTALL_INPUT: ${{ inputs.kafka-install }}
-          INPUTS_JSON: ${{ toJSON(inputs) }}
-        run: |
-          echo "tf-prepare: $KAFKA_INSTALL_INPUT"
-          echo "JSON: $INPUTS_JSON"
-
       - name: Trigger Kafka install workflow
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
@@ -341,6 +337,8 @@ jobs:
               workflow_id: 'kafka-new-cluster-install.yml',
               ref: 'main'
             })
+            const url = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/workflows/kafka-new-cluster-install.yml`
+            await core.summary.addRaw(`:rocket: Triggered [kafka-new-cluster-install.yml](${url}) on \`main\`\n`).write()
 
   rabbitmq-install:
     permissions:
@@ -350,14 +348,6 @@ jobs:
     if: inputs.rabbitmq-install
     runs-on: ubuntu-latest
     steps:
-      - name: Show inputs
-        env:
-          RABBITMQ_INSTALL_INPUT: ${{ inputs.rabbitmq-install }}
-          INPUTS_JSON: ${{ toJSON(inputs) }}
-        run: |
-          echo "tf-prepare: $RABBITMQ_INSTALL_INPUT"
-          echo "JSON: $INPUTS_JSON"
-
       - name: Trigger Rabbitmq install workflow
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
@@ -368,6 +358,8 @@ jobs:
               workflow_id: 'rabbitmq-new-cluster-install.yml',
               ref: 'main'
             })
+            const url = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/workflows/rabbitmq-new-cluster-install.yml`
+            await core.summary.addRaw(`:rocket: Triggered [rabbitmq-new-cluster-install.yml](${url}) on \`main\`\n`).write()
 
   cassandra-install:
     permissions:
@@ -377,14 +369,6 @@ jobs:
     if: inputs.cassandra-install
     runs-on: ubuntu-latest
     steps:
-      - name: Show inputs
-        env:
-          CASSANDRA_INSTALL_INPUT: ${{ inputs.cassandra-install }}
-          INPUTS_JSON: ${{ toJSON(inputs) }}
-        run: |
-          echo "tf-prepare: $CASSANDRA_INSTALL_INPUT"
-          echo "JSON: $INPUTS_JSON"
-
       - name: Trigger Cassandra install workflow
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
@@ -395,3 +379,5 @@ jobs:
               workflow_id: 'cassandra-new-cluster-install.yaml',
               ref: 'main'
             })
+            const url = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/workflows/cassandra-new-cluster-install.yaml`
+            await core.summary.addRaw(`:rocket: Triggered [cassandra-new-cluster-install.yaml](${url}) on \`main\`\n`).write()
