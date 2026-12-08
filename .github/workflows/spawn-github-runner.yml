@@ -29,6 +29,7 @@ jobs:
   deploy-runner:
     permissions:
       contents: read
+      id-token: write
     name: Deploy GitHub Runner
     runs-on: ubuntu-latest
     if: github.event_name == 'workflow_dispatch' && !inputs.destroy_runner
@@ -47,8 +48,7 @@ jobs:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: ${{ vars.AWS_RUNNER_OIDC }}
           aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
 
       - name: Setup Terraform
@@ -155,6 +155,7 @@ jobs:
   destroy-runner:
     permissions:
       contents: read
+      id-token: write
     name: Destroy GitHub Runner
     runs-on: ubuntu-latest
     if: inputs.destroy_runner
@@ -173,8 +174,7 @@ jobs:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: ${{ vars.AWS_RUNNER_OIDC }}
           aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
 
       - name: Setup Terraform

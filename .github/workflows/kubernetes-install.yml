@@ -64,6 +64,7 @@ jobs:
   tf-prepare:
     permissions:
       contents: read
+      id-token: write
     needs: running-inputs
     environment: "${{ inputs.environment }}"
     if: inputs.tf-prepare
@@ -89,8 +90,7 @@ jobs:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: ${{ vars.AWS_TERRAFORM_OIDC }}
           aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
 
       - name: Terraform Init and Plan
@@ -127,6 +127,7 @@ jobs:
   tf-apply:
     permissions:
       contents: read
+      id-token: write
     needs: [running-inputs, tf-prepare]
     environment: "${{ inputs.environment }}"
     if: inputs.tf-apply
@@ -145,8 +146,7 @@ jobs:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: ${{ vars.AWS_TERRAFORM_OIDC }}
           aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
 
       - name: Download Terraform plan
@@ -168,6 +168,7 @@ jobs:
   tf-post-install:
     permissions:
       contents: read
+      id-token: write
     needs: tf-apply
     environment: "${{ inputs.environment }}"
     runs-on: ubuntu-latest
@@ -185,8 +186,7 @@ jobs:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: ${{ vars.AWS_TERRAFORM_OIDC }}
           aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
 
       - name: Configure kubeconfig for EKS
@@ -209,6 +209,7 @@ jobs:
   tf-destroy:
     permissions:
       contents: read
+      id-token: write
     if: inputs.tf-destroy
     environment: "${{ inputs.environment }}"
     runs-on: ubuntu-latest
@@ -226,8 +227,7 @@ jobs:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: ${{ vars.AWS_TERRAFORM_OIDC }}
           aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
 
       - name: Terraform Destroy
@@ -241,61 +241,61 @@ jobs:
           echo ":wastebasket: Cluster \`$EKS_CLUSTER_NAME\` destroyed" >> "$GITHUB_STEP_SUMMARY"
 
   pg-install:
+    permissions:
+      contents: read
+      id-token: write
     needs: tf-post-install
     if: inputs.pg-install
     uses: $/.github/workflows/postgres-new-cluster-install.yml
-    secrets:
-      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
     with:
       environment: ${{ inputs.environment }}
 
   consul-install:
+    permissions:
+      contents: read
+      id-token: write
     needs: tf-post-install
     if: inputs.consul-install
     uses: $/.github/workflows/consul-new-cluster-install.yml
-    secrets:
-      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
     with:
       environment: ${{ inputs.environment }}
 
   zookeeper-install:
+    permissions:
+      contents: read
+      id-token: write
     needs: tf-post-install
     if: inputs.zookeeper-install
     uses: $/.github/workflows/zookeeper-new-cluster-install.yml
-    secrets:
-      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
     with:
       environment: ${{ inputs.environment }}
 
   kafka-install:
+    permissions:
+      contents: read
+      id-token: write
     needs: [tf-post-install, zookeeper-install]
     if: inputs.kafka-install
     uses: $/.github/workflows/kafka-new-cluster-install.yml
-    secrets:
-      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
     with:
       environment: ${{ inputs.environment }}
 
   rabbitmq-install:
+    permissions:
+      contents: read
+      id-token: write
     needs: tf-post-install
     if: inputs.rabbitmq-install
     uses: $/.github/workflows/rabbitmq-new-cluster-install.yml
-    secrets:
-      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
     with:
       environment: ${{ inputs.environment }}
 
   cassandra-install:
+    permissions:
+      contents: read
+      id-token: write
     needs: tf-post-install
     if: inputs.cassandra-install
     uses: $/.github/workflows/cassandra-new-cluster-install.yaml
-    secrets:
-      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
     with:
       environment: ${{ inputs.environment }}
