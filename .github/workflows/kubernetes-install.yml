@@ -10,6 +10,10 @@ on:
         description: "Environment Name"
         required: false
         default: "dev"
+        type: choice
+        options:
+          - dev
+          - dev2
       tf-prepare:
         type: boolean
         default: false

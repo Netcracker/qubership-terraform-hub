@@ -19,6 +19,10 @@ on:
         description: "Environment Name"
         required: false
         default: "dev"
+        type: choice
+        options:
+          - dev
+          - dev2
 
 jobs:
   Install-Zookeeper:
