@@ -69,6 +69,14 @@ jobs:
 
           # Remove trailing slash if present
           S3_DIR=${S3_DIR%/}
+
+          # The directory is used in S3 paths and in `aws s3 rm --recursive`,
+          # so only the documented layout is accepted.
+          if [[ ! "$S3_DIR" =~ ^Result/[A-Za-z0-9_-]+/[0-9]{4}-[0-9]{2}-[0-9]{2}/[0-9]{2}-[0-9]{2}-[0-9]{2}$ ]]; then
+            echo "::error::Invalid S3 directory '$S3_DIR' (expected Result/<test-type>/<YYYY-MM-DD>/<HH-MM-SS>)"
+            exit 1
+          fi
+
           echo "S3_DIR=$S3_DIR" >> $GITHUB_OUTPUT
 
           # Extract test type (the folder after Result/)
