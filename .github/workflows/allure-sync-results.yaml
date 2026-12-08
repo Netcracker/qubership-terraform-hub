@@ -8,9 +8,6 @@ concurrency:
   group: allure-sync
   cancel-in-progress: false
 
-env:
-  GIT_PAT_1: ${{ secrets.GH_ACCESS_TOKEN }}
-
 jobs:
   sync-results-s3-git:
     permissions:
@@ -35,18 +32,23 @@ jobs:
           aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
 
       - name: Prepare Result Files
+        env:
+          GH_TOKEN: ${{ secrets.GH_ACCESS_TOKEN }}
         run: |
           cd /tmp
-          git clone https://${GIT_PAT_1}@github.com/Netcracker/qubership-testing-results
+          gh auth setup-git
+          git clone https://github.com/Netcracker/qubership-testing-results
           echo "✅ Sync from S3 to temporary directory"
           aws s3 sync "s3://qstp-results/Result/" "/tmp/qubership-testing-results/Result/" --exclude "*" --include "*.json" --include "*-result.json" --include "*.txt" --quiet
 
       - name: Push to Git
+        env:
+          GH_TOKEN: ${{ secrets.GH_ACCESS_TOKEN }}
         run: |
           cd /tmp/qubership-testing-results
           git config --global user.email "NetcrackerCLPLCI@gmail.com"
           git config --global user.name "NetcrackerCLPLCI"
-          git remote set-url origin https://${GIT_PAT_1}@github.com/Netcracker/qubership-testing-results.git
+          git remote set-url origin https://github.com/Netcracker/qubership-testing-results.git
 
           # Exit early if nothing changed
           if [ -z "$(git status --porcelain)" ]; then
