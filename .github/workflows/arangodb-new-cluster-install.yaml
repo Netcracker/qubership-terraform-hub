@@ -6,7 +6,10 @@ on:
       environment:
         description: "Environment Name"
         required: false
-        default: "dev"
+        type: choice
+        options:
+          - dev
+          - dev2
       chart_version:
         description: "kube-arangodb chart version"
         required: false

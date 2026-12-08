@@ -28,7 +28,10 @@ on:
       environment:
         description: "Environment Name"
         required: false
-        default: "dev"
+        type: choice
+        options:
+          - dev
+          - dev2
       cert_manager_version:
         description: "jetstack/cert-manager chart version"
         required: false

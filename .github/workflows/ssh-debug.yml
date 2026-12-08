@@ -13,10 +13,6 @@ on:
       gateway-ip:
         description: "IP of gateway to connect to"
         required: true
-      port:
-        description: "SSH Port (default: 22)"
-        required: false
-        default: "22"
 
 jobs:
   debug-ssh:
@@ -45,10 +41,9 @@ jobs:
         id: setup
         env:
           GATEWAY_IP: ${{ inputs.gateway-ip }}
-          PORT: ${{ inputs.port }}
         run: |
           sudo systemctl enable ssh
-          sudo ufw allow from ${GATEWAY_IP} to any port ${PORT}
+          sudo ufw allow from ${GATEWAY_IP} to any port 22
           sudo ufw --force enable
           if [ -z "$(find /etc/ssh/ -name 'ssh_host_*' -type f)" ]; then
             DEBIAN_FRONTEND=noninteractive sudo -E dpkg-reconfigure openssh-server
@@ -56,7 +51,6 @@ jobs:
           echo "PasswordAuthentication no" | sudo tee -a /etc/ssh/sshd_config
           echo "ChallengeResponseAuthentication no" | sudo tee -a /etc/ssh/sshd_config
           sudo sed -i "s/.*PasswordAuthentication.*/PasswordAuthentication no/g" /etc/ssh/sshd_config
-          sudo sed -i "s/.*Port.*/Port ${PORT}/g" /etc/ssh/sshd_config
           sudo systemctl daemon-reload
           sudo systemctl restart ssh
 
@@ -77,10 +71,8 @@ jobs:
       - name: How to connect
         shell: bash
         id: how-to-connect
-        env:
-          PORT: ${{ inputs.port }}
         run: |
-          echo "from gateway server run ssh -p ${PORT} $(whoami)@localhost" |
+          echo "from gateway server run ssh -p 2222 $(whoami)@localhost" |
             tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Open reverse ssh
@@ -113,7 +105,7 @@ jobs:
           tmux new-session -d -s debug
 
           # Start reverse SSH tunnel in background
-          ssh -o StrictHostKeyChecking=no -i temp_key.pem -R 2222:localhost:22 ${GATEWAY_USER}@${GATEWAY_IP} -p 2222 "sleep ${MAX_LIFE_TIME}" &
+          ssh -o StrictHostKeyChecking=no -i temp_key.pem -R ${PORT}:localhost:22 ${GATEWAY_USER}@${GATEWAY_IP} -p 2222 "sleep ${MAX_LIFE_TIME}" &
           SSH_PID=$!
 
           # Wait for tmux session to be closed
