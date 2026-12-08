@@ -91,7 +91,6 @@ jobs:
           terraform init
           echo "::endgroup::"
           echo "Namespace to install PG: $PG_INSTALL_NAMESPACE"
-          env
           echo "::group::terraform plan"
           terraform plan -var "PG_INSTALL_NAMESPACE=$PG_INSTALL_NAMESPACE"
           echo "::endgroup::"
