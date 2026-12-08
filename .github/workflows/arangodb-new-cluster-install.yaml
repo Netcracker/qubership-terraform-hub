@@ -7,6 +7,11 @@ on:
         description: "Environment Name"
         required: false
         default: "dev"
+      chart_version:
+        description: "kube-arangodb chart version"
+        required: false
+        default: "1.4.8"
+        type: string
 
 jobs:
   Install-ArangoDB:
@@ -44,12 +49,14 @@ jobs:
           persist-credentials: false
 
       - name: Install ArangoDB
+        env:
+          CHART_VERSION: ${{ inputs.chart_version }}
         run: |
          cd ./arangodb
          kubectl create namespace arangodb
          helm repo add arangodb https://arangodb.github.io/kube-arangodb
          helm repo update
-         helm install arangodb-operator arangodb/kube-arangodb --namespace arangodb --version 1.4.8 --set operator.replicaCount=1
+         helm install arangodb-operator arangodb/kube-arangodb --namespace arangodb --version "$CHART_VERSION" --set operator.replicaCount=1
          kubectl apply -n arangodb -f ./arangodb-cr.yaml
 
       - name: Summary
