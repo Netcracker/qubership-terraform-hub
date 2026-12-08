@@ -8,6 +8,16 @@ on:
         required: false
         type: string
         default: "dev"
+      cert_manager_version:
+        description: "jetstack/cert-manager chart version"
+        required: false
+        type: string
+        default: "v1.21.3"
+      k8ssandra_version:
+        description: "k8ssandra-operator git tag"
+        required: false
+        type: string
+        default: "v1.35.0"
     secrets:
       AWS_ACCESS_KEY_ID:
         required: true
@@ -18,11 +28,20 @@ on:
       environment:
         description: "Environment Name"
         required: false
-        default: "dev"
         type: choice
         options:
           - dev
           - dev2
+      cert_manager_version:
+        description: "jetstack/cert-manager chart version"
+        required: false
+        default: "v1.21.3"
+        type: string
+      k8ssandra_version:
+        description: "k8ssandra-operator git tag"
+        required: false
+        default: "v1.35.0"
+        type: string
 
 jobs:
   Install-Cassandra:
@@ -60,15 +79,19 @@ jobs:
           persist-credentials: false
 
       - name: Install Cert-Manager
+        env:
+          CERT_MANAGER_VERSION: ${{ inputs.cert_manager_version }}
         run: |
            helm repo add jetstack https://charts.jetstack.io
            helm repo update
-           helm install cert-manager jetstack/cert-manager --namespace cert-manager --create-namespace --set crds.enabled=true
+           helm install cert-manager jetstack/cert-manager --namespace cert-manager --create-namespace --version "$CERT_MANAGER_VERSION" --set crds.enabled=true
 
       - name: Install Cassandra
+        env:
+          K8SSANDRA_VERSION: ${{ inputs.k8ssandra_version }}
         run: |
           cd ./cassandra
-          git clone https://github.com/k8ssandra/k8ssandra-operator
+          git clone --branch "$K8SSANDRA_VERSION" --depth 1 https://github.com/k8ssandra/k8ssandra-operator
           helm dependency build k8ssandra-operator/charts/k8ssandra-operator/
           helm install k8ssandra-operator k8ssandra-operator/charts/k8ssandra-operator/ -n cassandra --create-namespace
           kubectl wait --for=condition=ready pod -l app.kubernetes.io/instance=k8ssandra-operator -n cassandra
