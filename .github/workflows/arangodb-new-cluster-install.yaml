@@ -49,7 +49,7 @@ jobs:
          kubectl create namespace arangodb
          helm repo add arangodb https://arangodb.github.io/kube-arangodb
          helm repo update
-         helm install arangodb-operator arangodb/kube-arangodb --namespace arangodb --set operator.replicaCount=1
+         helm install arangodb-operator arangodb/kube-arangodb --namespace arangodb --version 1.4.8 --set operator.replicaCount=1
          kubectl apply -n arangodb -f ./arangodb-cr.yaml
 
       - name: Summary
