@@ -159,6 +159,17 @@ jobs:
           echo "Processing Auto Scaling Groups..."
           echo "========================================"
 
+          # clusters whose ASGs were (or, in a dry run, would be) scaled to 0
+          declare -A CLUSTERS_TO_DISABLE=()
+          CLUSTER_ORDER=()
+          mark_cluster_for_logging() {
+            local name=$1
+            if [[ -z "${CLUSTERS_TO_DISABLE[$name]:-}" ]]; then
+              CLUSTERS_TO_DISABLE["$name"]=1
+              CLUSTER_ORDER+=("$name")
+            fi
+          }
+
           CLUSTER_COUNT=$(yq '.clusters | length' clusters.yaml)
 
           for (( i=0; i<CLUSTER_COUNT; i++ )); do
@@ -197,6 +208,7 @@ jobs:
                        --min-size 0 --max-size 0 --desired-capacity 0; then
                     echo "  ✅ Successfully stopped $ASG"
                     record "$CLUSTER_NAME" ASG "$ASG" ":white_check_mark: scaled to 0"
+                    mark_cluster_for_logging "$CLUSTER_NAME"
                   else
                     echo "::warning::Failed to stop ASG $ASG"
                     record "$CLUSTER_NAME" ASG "$ASG" ":x: failed to scale to 0"
@@ -208,6 +220,7 @@ jobs:
                   echo "       --auto-scaling-group-name $ASG \\"
                   echo "       --min-size 0 --max-size 0 --desired-capacity 0"
                   record "$CLUSTER_NAME" ASG "$ASG" "would scale to 0"
+                  mark_cluster_for_logging "$CLUSTER_NAME"
                 fi
               else
                 echo "  ⏭️  Skipped"
@@ -217,7 +230,42 @@ jobs:
           done
 
           # ------------------------------------------------------------
-          # 2. Delete Load Balancers
+          # 2. Disable CloudWatch logging for stopped EKS clusters
+          # ------------------------------------------------------------
+          echo ""
+          echo "========================================"
+          echo "Disabling EKS CloudWatch logging..."
+          echo "========================================"
+
+          EKS_LOGGING='{"clusterLogging":[{"types":["api","audit","authenticator"],"enabled":false}]}'
+
+          for CLUSTER_NAME in "${CLUSTER_ORDER[@]}"; do
+            echo ""
+            echo "▶ Cluster: $CLUSTER_NAME"
+
+            if [[ "$CURRENT_MODE" == "real" ]]; then
+              echo "  🔇 Disabling CloudWatch logging (api, audit, authenticator)..."
+              if aws eks update-cluster-config \
+                   --name "$CLUSTER_NAME" \
+                   --logging "$EKS_LOGGING" >/dev/null; then
+                echo "  ✅ Successfully disabled logging for $CLUSTER_NAME"
+                record "$CLUSTER_NAME" "EKS logging" "$CLUSTER_NAME" ":white_check_mark: disabled"
+              else
+                echo "::warning::Failed to disable EKS logging for cluster $CLUSTER_NAME"
+                record "$CLUSTER_NAME" "EKS logging" "$CLUSTER_NAME" ":x: failed to disable"
+                failed=1
+              fi
+            else
+              echo "  📋 Would disable CloudWatch logging:"
+              echo "     aws eks update-cluster-config \\"
+              echo "       --name $CLUSTER_NAME \\"
+              echo "       --logging '$EKS_LOGGING'"
+              record "$CLUSTER_NAME" "EKS logging" "$CLUSTER_NAME" "would disable logging"
+            fi
+          done
+
+          # ------------------------------------------------------------
+          # 3. Delete Load Balancers
           # ------------------------------------------------------------
           echo ""
           echo "========================================"
