@@ -134,7 +134,7 @@ jobs:
       - name: Send email
         id: email
         if: ${{ github.event_name == 'schedule' || inputs.send_email }}
-        uses: netcracker/qubership-workflow-hub/actions/email-action@2ce06b6025299e677e945f75bd627b13e6b82e49 # v3.2.0
+        uses: netcracker/qubership-workflow-hub/actions/email-action@4db2f6be38c74391f8206c813febc187f2b7afeb # v3.3.0
         with:
           server-address: smtp.gmail.com
           server-port: 587
